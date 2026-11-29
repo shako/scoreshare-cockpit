@@ -115,21 +115,21 @@
       labels: [{ name: "bug", color: "d73a4a" }],
       url: "https://github.com/shako/FootShare/issues/581",
       updatedAt: "2026-11-28T18:10:00Z",
-      body: "- **Status:** Testen (TestFlight DEV · build 517) · **Wacht op:** Human\n- **PR:** [PR #582](https://github.com/shako/FootShare/pull/582)",
+      body: "<!-- overview:start -->\n## Overzicht\n- **Status:** Testen (TestFlight DEV · build 517) · **Wacht op:** Human\n- **PR:** [PR #582](https://github.com/shako/FootShare/pull/582)\n- **Probleem:** Afgelaste wedstrijden met `(Afgelast)` in `SUMMARY` lieten de parser crashen.\n- **Werkelijk gedaan:** Parser herkent `(Afgelast)` nu veilig en toont nette afgelast-status + 4 unit tests.\n<!-- overview:end -->\n\n## Details\n- Getest op echte VoetbalAssist ICS-feed.\n- Geen wijzigingen aan andere kalenders.",
       comments: []
     },
     {
-      itemId: "demo-586",
+      itemId: "demo-571",
       repo: "shako/FootShare",
       repoShort: "FootShare",
-      number: 586,
-      title: "Bug: Pro-abonnement wordt offline niet betrouwbaar herkend (6-wedstrijdenlimiet)",
-      status: "Bouwen",
-      waiting: "Dev",
-      labels: [{ name: "bug", color: "d73a4a" }],
-      url: "https://github.com/shako/FootShare/issues/586",
-      updatedAt: "2026-11-29T16:55:00Z",
-      body: "Loopt nu op de MacBook-builder (v2-orchestrator).",
+      number: 571,
+      title: "Feature: seizoensgebonden Apple App Store In-App Events + /season deep link",
+      status: "Testen",
+      waiting: "None",
+      labels: [{ name: "feature", color: "0e8a16" }],
+      url: "https://github.com/shako/FootShare/issues/571",
+      updatedAt: "2026-11-27T20:10:00Z",
+      body: "<!-- overview:start -->\n## Overzicht\n- **Status:** Testen · **Wacht op:** None (wachtrij volgende DEV-golf)\n- **PR:** [PR #572](https://github.com/shako/FootShare/pull/572)\n- **Probleem:** Apple App Store In-App Events vereisen een directe deep link `/season`.\n- **Werkelijk gedaan:** Universal link `/season` + compacte `SeasonShowcaseSheet` gebouwd en QA-goedgekeurd.\n<!-- overview:end -->",
       comments: []
     },
     {
@@ -143,7 +143,7 @@
       labels: [{ name: "later", color: "6e7781" }],
       url: "https://github.com/shako/FootShare/issues/121",
       updatedAt: "2026-11-25T10:00:00Z",
-      body: "Bouwt voort op #348 (spelers koppelen) + spelerfoto op Liam-tab (Richting C).",
+      body: "Bouwt voort op **#348** (spelers koppelen) + spelerfoto op `Liam`-tab (Richting C).",
       comments: []
     }
   ];
@@ -154,12 +154,16 @@
     projectId: null,
     fields: {},
     items: [],
+    liveRuns: [],
     tab: "mine",
     search: "",
     selectedKey: null,
     detailSubtab: "auto", // "proto" | "overview" | "comments"
+    selectedProtoIdx: -1, // -1 = always latest version
     commentsCache: new Map(),
     protoHtmlCache: new Map(),
+    imageBlobCache: new Map(),
+    lightbox: { urls: [], index: 0 },
     busy: false
   };
 
@@ -189,34 +193,68 @@
   function itemKey(item) { return `${item.repo}#${item.number}`; }
 
   function isLater(item) {
-    return item.labels.some((l) => l.name.toLowerCase() === "later") ||
+    return item.status === "Geparkeerd" ||
+      item.labels.some((l) => l.name.toLowerCase() === "later") ||
       /#later\b/i.test(`${item.title} ${item.body}`);
   }
 
-  function isMyAction(item) {
-    return (item.status === "Prototype" && item.waiting === "Human") ||
+  // Mutually exclusive & collectively exhaustive bucket classification:
+  // mine + ideas + pipeline === ALL open items (always exact!)
+  function classifyItem(item) {
+    if (
+      (item.status === "Prototype" && item.waiting === "Human") ||
       (item.status === "Testen" && item.waiting === "Human") ||
-      (item.status === "Pre-release" && item.waiting === "Human");
+      item.status === "Pre-release" ||
+      (item.status === "Geblokkeerd" && item.waiting === "Human")
+    ) return "mine";
+    if (item.status === "Idee" || item.status === "Geparkeerd") return "ideas";
+    return "pipeline";
   }
 
-  function isAgentWork(item) {
+  function isActiveAgent(item) {
     return item.status === "Bouwen" ||
       item.status === "Review" ||
       (item.status === "Prototype" && item.waiting !== "Human") ||
-      (item.status === "Testen" && item.waiting !== "Human");
+      (item.status === "Testen" && item.waiting === "Dev");
+  }
+
+  function isQueuedDevWave(item) {
+    return item.status === "Testen" && item.waiting !== "Human" && item.waiting !== "Dev";
+  }
+
+  function extractMockups(item, comments = []) {
+    // Chronological order: issue body first, then comments oldest -> newest
+    const sources = [
+      { text: item.body || "", date: item.updatedAt || "" },
+      ...comments.map((c) => ({ text: c.body || "", date: c.createdAt || "" }))
+    ];
+    const htmlPreviewRe = /https:\/\/htmlpreview\.github\.io\/\?https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+/g;
+    const rawGistRe = /https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+\.html/g;
+    const byRaw = new Map();
+    const list = [];
+    const addUrl = (previewUrl, date) => {
+      const raw = rawGistFromPreview(previewUrl) || previewUrl;
+      if (byRaw.has(raw)) return;
+      byRaw.set(raw, true);
+      const fileName = decodeURIComponent((raw.split("/").pop() || "prototype.html").replace(/\.html$/i, ""));
+      list.push({ url: previewUrl, rawUrl: raw, fileName, date: (date || "").slice(0, 10) });
+    };
+    for (const src of sources) {
+      const m1 = src.text.match(htmlPreviewRe) || [];
+      m1.forEach((u) => addUrl(u, src.date));
+      const m2 = src.text.match(rawGistRe) || [];
+      m2.forEach((u) => addUrl(`https://htmlpreview.github.io/?${u}`, src.date));
+    }
+    return list.map((m, idx) => ({
+      ...m,
+      version: idx + 1,
+      isLatest: idx === list.length - 1
+    }));
   }
 
   function extractMockupUrl(item, comments = []) {
-    const texts = [...comments.slice().reverse().map((c) => c.body || ""), item.body || ""];
-    const htmlPreviewRe = /https:\/\/htmlpreview\.github\.io\/\?https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+/g;
-    const rawGistRe = /https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+\.html/g;
-    for (const txt of texts) {
-      const m1 = txt.match(htmlPreviewRe);
-      if (m1 && m1.length) return m1[m1.length - 1];
-      const m2 = txt.match(rawGistRe);
-      if (m2 && m2.length) return `https://htmlpreview.github.io/?${m2[m2.length - 1]}`;
-    }
-    return null;
+    const list = extractMockups(item, comments);
+    return list.length ? list[list.length - 1].url : null;
   }
 
   function rawGistFromPreview(url) {
@@ -251,9 +289,9 @@
     const texts = [item.body || "", ...comments.map((c) => c.body || "")];
     const urls = new Set();
     for (const txt of texts) {
-      const m1 = txt.match(/https:\/\/raw\.githubusercontent\.com\/shako\/FootShare\/pr-screenshots\/[^\s)\]"'<>]+\.png/g);
+      const m1 = txt.match(/https:\/\/raw\.githubusercontent\.com\/shako\/[^\s)\]"'<>]+\.(?:png|jpe?g|webp)/gi);
       if (m1) m1.forEach((u) => urls.add(u));
-      const m2 = txt.match(/https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]+/g);
+      const m2 = txt.match(/https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]+/gi);
       if (m2) m2.forEach((u) => urls.add(u));
     }
     return [...urls];
@@ -262,6 +300,213 @@
   function extractBuildNumber(item) {
     const m = (item.body || "").match(/TestFlight DEV[^)\n]*build\s+(\d+)/i);
     return m ? m[1] : null;
+  }
+
+  function mimeFromPath(path) {
+    const low = String(path || "").toLowerCase();
+    if (low.endsWith(".jpg") || low.endsWith(".jpeg")) return "image/jpeg";
+    if (low.endsWith(".webp")) return "image/webp";
+    if (low.endsWith(".gif")) return "image/gif";
+    if (low.endsWith(".svg")) return "image/svg+xml";
+    return "image/png";
+  }
+
+  function parseGithubRawUrl(url) {
+    const m = String(url || "").match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/);
+    if (!m) return null;
+    return { owner: m[1], repo: m[2], ref: m[3], path: m[4] };
+  }
+
+  async function resolveAuthImage(url) {
+    if (!url) return null;
+    if (state.imageBlobCache.has(url)) return state.imageBlobCache.get(url);
+    const parsed = parseGithubRawUrl(url);
+    if (parsed && state.token) {
+      const encodedPath = parsed.path.split("/").map(encodeURIComponent).join("/");
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}/contents/${encodedPath}?ref=${encodeURIComponent(parsed.ref)}`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          "Authorization": `Bearer ${state.token}`,
+          "Accept": "application/vnd.github.raw+json"
+        }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = await res.arrayBuffer();
+      const blobUrl = URL.createObjectURL(new Blob([buf], { type: mimeFromPath(parsed.path) }));
+      state.imageBlobCache.set(url, blobUrl);
+      return blobUrl;
+    }
+    return url;
+  }
+
+  function hydrateAuthImages(root) {
+    root.querySelectorAll("img[data-auth-src]").forEach(async (img) => {
+      const rawUrl = img.getAttribute("data-auth-src");
+      const wrap = img.closest(".shot-img-wrap");
+      const statusEl = wrap ? wrap.querySelector(".shot-status") : null;
+      try {
+        const resolved = await resolveAuthImage(rawUrl);
+        img.src = resolved;
+        img.onload = () => { if (statusEl) statusEl.remove(); };
+        img.onerror = () => {
+          if (statusEl) statusEl.textContent = "Privé-afbeelding (open op GitHub)";
+        };
+      } catch (_) {
+        if (statusEl) statusEl.textContent = "Kan afbeelding niet laden";
+      }
+    });
+  }
+
+  function openLightbox(urls, index) {
+    if (!urls.length) return;
+    state.lightbox = { urls, index: Math.max(0, Math.min(index, urls.length - 1)) };
+    renderLightbox();
+    $("lightbox").hidden = false;
+  }
+
+  async function renderLightbox() {
+    const { urls, index } = state.lightbox;
+    const rawUrl = urls[index];
+    $("lbCaption").textContent = `Screenshot ${index + 1} van ${urls.length}`;
+    $("lbPrev").hidden = urls.length <= 1;
+    $("lbNext").hidden = urls.length <= 1;
+    $("lbImg").src = "";
+    try {
+      $("lbImg").src = await resolveAuthImage(rawUrl);
+    } catch (_) {
+      $("lbImg").src = rawUrl;
+    }
+  }
+
+  function closeLightbox() { $("lightbox").hidden = true; }
+
+  // Safe, clean Markdown renderer (strips HTML comments, formats headings/lists/bold/code/links)
+  function renderInlineMd(escaped) {
+    let s = escaped;
+    // Inline code first (protect content inside backticks)
+    const codes = [];
+    s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+      const idx = codes.length;
+      codes.push(`<code>${code}</code>`);
+      return `\u0000CODE${idx}\u0000`;
+    });
+    // Markdown links [label](url)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+      return `<a href="${url}" target="_blank" rel="noopener">${label}</a>`;
+    });
+    // Bare URLs (not already inside href="...")
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s)<>"']+)/g, (m, pre, url) => {
+      const clean = url.replace(/[.,;:!?]+$/, "");
+      const tail = url.slice(clean.length);
+      return `${pre}<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${tail}`;
+    });
+    // Bold & italic
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
+    // Restore inline code
+    s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codes[Number(idx)]);
+    return s;
+  }
+
+  function cleanRawMarkdown(raw, { hideScreenshotLines = false } = {}) {
+    let text = String(raw || "").replace(/\r\n/g, "\n");
+    // Strip HTML comments (<!-- overview:start -->, <!-- codex:issue:N -->, etc.)
+    text = text.replace(/<!--[\s\S]*?-->/g, "");
+    // Convert raw <img src="..." ...> tags from GitHub comments into markdown image syntax
+    text = text.replace(/<img\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["'][^>]*>/gi, "![Afbeelding]($1)");
+    if (hideScreenshotLines) {
+      text = text.replace(/^\s*-\s*\*\*Screenshots?:\*\*.*$/gim, "");
+      text = text.replace(/!\[[^\]]*\]\(https:\/\/(?:raw\.githubusercontent\.com\/shako\/|github\.com\/user-attachments\/assets\/)[^)]+\)/gi, "");
+    }
+    return text.replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  function renderMarkdown(raw, opts = {}) {
+    const cleaned = cleanRawMarkdown(raw, opts);
+    if (!cleaned) return `<p style="color:var(--muted);">Geen aanvullende tekst.</p>`;
+
+    // Split fenced code blocks first
+    const chunks = cleaned.split(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g);
+    let html = "";
+    for (let i = 0; i < chunks.length; i += 3) {
+      const prose = chunks[i] || "";
+      const lines = prose.split("\n");
+      let inUl = false;
+      let inOl = false;
+      const closeLists = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+        if (inOl) { html += "</ol>"; inOl = false; }
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) { closeLists(); continue; }
+        if (/^---+$/.test(line)) { closeLists(); html += "<hr />"; continue; }
+        const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          closeLists();
+          const lvl = hMatch[1].length;
+          html += `<h${lvl}>${renderInlineMd(escapeHtml(hMatch[2]))}</h${lvl}>`;
+          continue;
+        }
+        const imgMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+        if (imgMatch) {
+          closeLists();
+          html += `<img data-auth-src="${escapeHtml(imgMatch[2])}" alt="${escapeHtml(imgMatch[1] || "Afbeelding")}" loading="lazy" />`;
+          continue;
+        }
+        const bqMatch = line.match(/^>\s?(.*)$/);
+        if (bqMatch) {
+          closeLists();
+          html += `<blockquote>${renderInlineMd(escapeHtml(bqMatch[1]))}</blockquote>`;
+          continue;
+        }
+        const ulMatch = line.match(/^[-*]\s+(.+)$/);
+        if (ulMatch) {
+          if (inOl) { html += "</ol>"; inOl = false; }
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${renderInlineMd(escapeHtml(ulMatch[1]))}</li>`;
+          continue;
+        }
+        const olMatch = line.match(/^\d+\.\s+(.+)$/);
+        if (olMatch) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (!inOl) { html += "<ol>"; inOl = true; }
+          html += `<li>${renderInlineMd(escapeHtml(olMatch[1]))}</li>`;
+          continue;
+        }
+        closeLists();
+        html += `<p>${renderInlineMd(escapeHtml(line))}</p>`;
+      }
+      closeLists();
+
+      if (i + 2 < chunks.length) {
+        html += `<pre><code>${escapeHtml(chunks[i + 2])}</code></pre>`;
+      }
+    }
+    return `<div class="md">${html}</div>`;
+  }
+
+  // Extract scannable summary rows from the standard ## Overzicht block
+  function parseOverviewBlock(body) {
+    const text = String(body || "");
+    const m = text.match(/<!--\s*overview:start\s*-->([\s\S]*?)<!--\s*overview:end\s*-->/i);
+    if (!m) return { summaryRows: [], restBody: text };
+    const block = m[1];
+    const restBody = text.replace(m[0], "").trim();
+    const wantedKeys = ["Probleem", "Volgende stap", "Werkelijk gedaan", "Analyse & voorstel", "PR", "Mockup"];
+    const rows = [];
+    for (const line of block.split("\n")) {
+      const bm = line.match(/^\s*-\s*\*\*([^:*]+):\*\*\s*(.+)$/);
+      if (!bm) continue;
+      const key = bm[1].trim();
+      const val = bm[2].trim();
+      if (/^Screenshots?$/i.test(key) || /^Status$/i.test(key)) continue;
+      if (wantedKeys.some((k) => k.toLowerCase() === key.toLowerCase()) || rows.length < 4) {
+        rows.push({ key, val });
+      }
+    }
+    return { summaryRows: rows, restBody };
   }
 
   async function ghGraphQL(query, variables = {}) {
@@ -351,6 +596,7 @@
       state.items = items;
       $("connDot").className = "dot";
       $("connLabel").textContent = `Live · ${items.length} open`;
+      loadLiveRuns();
       renderAll();
       if (state.selectedKey) {
         const cur = state.items.find((x) => itemKey(x) === state.selectedKey);
@@ -362,6 +608,20 @@
       showToast(`Fout: ${err.message}`);
     } finally {
       $("btnRefresh").disabled = false;
+    }
+  }
+
+  async function loadLiveRuns() {
+    if (state.mode === "demo" || !state.token) {
+      state.liveRuns = [];
+      return;
+    }
+    try {
+      const data = await ghRest("/repos/shako/FootShare/actions/runs?per_page=10");
+      state.liveRuns = (data?.workflow_runs || []).filter((r) => r.status === "in_progress" || r.status === "queued" || r.status === "pending");
+      if (state.tab === "pipeline") renderSidebar();
+    } catch (_) {
+      state.liveRuns = [];
     }
   }
 
@@ -485,9 +745,10 @@
   function filteredItems() {
     const q = state.search.trim().toLowerCase();
     return state.items.filter((it) => {
-      if (state.tab === "mine" && !isMyAction(it)) return false;
-      if (state.tab === "ideas" && it.status !== "Idee") return false;
-      if (state.tab === "agents" && !isAgentWork(it)) return false;
+      const bucket = classifyItem(it);
+      if (state.tab === "mine" && bucket !== "mine") return false;
+      if (state.tab === "ideas" && bucket !== "ideas") return false;
+      if (state.tab === "pipeline" && bucket !== "pipeline") return false;
       if (q) {
         const hay = `#${it.number} ${it.title} ${it.repoShort} ${it.status} ${it.labels.map((l) => l.name).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -496,39 +757,64 @@
     });
   }
 
+  function renderLiveStrip() {
+    if (state.liveRuns.length) {
+      const links = state.liveRuns.slice(0, 3).map((r) => {
+        const mins = Math.max(0, Math.round((Date.now() - new Date(r.created_at).getTime()) / 60000));
+        return `<a class="live-run-link" href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener">⚡ ${escapeHtml(r.name)} (${escapeHtml(r.status)}, ${mins}m) ↗</a>`;
+      }).join("");
+      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>Agents nu actief (${state.liveRuns.length})</span></div>${links}</div>`;
+    }
+    return `<div class="live-strip"><div class="live-strip-head"><span class="dot off"></span><span>Rustig — op dit moment draait er geen agent</span></div><div style="color:var(--muted);font-size:12px;">Wachtrij-items hieronder zijn al gebouwd &amp; gekeurd.</div></div>`;
+  }
+
   function renderSidebar() {
-    $("cntMine").textContent = String(state.items.filter(isMyAction).length);
-    $("cntIdeas").textContent = String(state.items.filter((i) => i.status === "Idee").length);
-    $("cntAgents").textContent = String(state.items.filter(isAgentWork).length);
+    const counts = { mine: 0, ideas: 0, pipeline: 0 };
+    state.items.forEach((it) => { counts[classifyItem(it)] += 1; });
+    $("cntMine").textContent = String(counts.mine);
+    $("cntIdeas").textContent = String(counts.ideas);
+    $("cntPipeline").textContent = String(counts.pipeline);
     $("cntAll").textContent = String(state.items.length);
 
     document.querySelectorAll(".ftab").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
 
     const list = filteredItems();
     const container = $("cardList");
+    const liveHtml = state.tab === "pipeline" ? renderLiveStrip() : "";
     if (!list.length) {
-      container.innerHTML = `<div style="padding:28px 12px;text-align:center;color:var(--muted);font-size:13px;">Geen tickets in deze weergave.</div>`;
+      container.innerHTML = `${liveHtml}<div style="padding:28px 12px;text-align:center;color:var(--muted);font-size:13px;">Geen tickets in deze weergave.</div>`;
       return;
     }
 
     const groups = [];
     if (state.tab === "mine") {
       const protos = list.filter((i) => i.status === "Prototype");
-      const tests = list.filter((i) => i.status === "Testen");
+      const webTests = list.filter((i) => i.status === "Testen" && (i.repoShort !== "FootShare" || extractPreviewLinks(i).length > 0));
+      const appTests = list.filter((i) => i.status === "Testen" && !webTests.includes(i));
       const pre = list.filter((i) => i.status === "Pre-release");
-      if (protos.length) groups.push(["Te keuren prototypes", protos]);
-      if (tests.length) groups.push(["Klaar om te testen", tests]);
-      if (pre.length) groups.push(["Pre-release", pre]);
+      const otherMine = list.filter((i) => !protos.includes(i) && !webTests.includes(i) && !appTests.includes(i) && !pre.includes(i));
+      if (protos.length) groups.push(["🎨 Prototype keuren", protos]);
+      if (webTests.length) groups.push(["🌐 Website / preview testen", webTests]);
+      if (appTests.length) groups.push(["📱 TestFlight DEV testen", appTests]);
+      if (pre.length) groups.push(["🚀 Klaar voor release", pre]);
+      if (otherMine.length) groups.push(["⚠️ Actie nodig", otherMine]);
     } else if (state.tab === "ideas") {
       const active = list.filter((i) => !isLater(i));
       const later = list.filter((i) => isLater(i));
-      if (active.length) groups.push(["Nieuwe ideeën", active]);
-      if (later.length) groups.push(["Geparkeerd (#later)", later]);
+      if (active.length) groups.push(["💡 Nieuwe ideeën", active]);
+      if (later.length) groups.push(["⏸ Geparkeerd (#later)", later]);
+    } else if (state.tab === "pipeline") {
+      const running = list.filter(isActiveAgent);
+      const queued = list.filter(isQueuedDevWave);
+      const rest = list.filter((i) => !running.includes(i) && !queued.includes(i));
+      if (running.length) groups.push(["⚡ Actief bij agents", running]);
+      if (queued.length) groups.push(["⏳ Wacht op volgende DEV-golf", queued]);
+      if (rest.length) groups.push(["⛔ Overig in pipeline", rest]);
     } else {
-      groups.push([state.tab === "agents" ? "Lopend bij agents" : "Alle open tickets", list]);
+      groups.push(["Alle open tickets", list]);
     }
 
-    container.innerHTML = groups.map(([label, items]) => `
+    container.innerHTML = liveHtml + groups.map(([label, items]) => `
       <div class="group-label"><span>${escapeHtml(label)}</span><span>${items.length}</span></div>
       ${items.map((it) => {
         const key = itemKey(it);
@@ -536,6 +822,7 @@
         const laterCls = isLater(it) ? "is-later" : "";
         const hasMockup = Boolean(extractMockupUrl(it, state.commentsCache.get(key) || []));
         const buildNum = extractBuildNumber(it);
+        const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
         return `
           <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
             <div class="card-meta">
@@ -544,7 +831,7 @@
             </div>
             <div class="card-title">${escapeHtml(it.title)}</div>
             <div class="pill-row">
-              ${statusPill(it)}
+              ${isQueuedDevWave(it) ? queueBadge : statusPill(it)}
               ${it.repoShort !== "FootShare" ? `<span class="pill pill-repo">${escapeHtml(it.repoShort)}</span>` : ""}
               ${hasMockup ? `<span class="pill pill-mockup">Prototype</span>` : ""}
               ${buildNum ? `<span class="pill pill-repo">TF #${escapeHtml(buildNum)}</span>` : ""}
@@ -562,6 +849,7 @@
   function selectItem(key) {
     state.selectedKey = key;
     state.detailSubtab = "auto";
+    state.selectedProtoIdx = -1;
     $("workspace").classList.add("mobile-detail");
     renderSidebar();
     const item = state.items.find((x) => itemKey(x) === key);
@@ -594,70 +882,93 @@
     const pane = $("detailPane");
     const item = state.items.find((x) => itemKey(x) === state.selectedKey);
     if (!item) {
-      pane.innerHTML = `<div class="detail-empty"><div><h2 style="margin:0 0 6px;font-size:18px;color:var(--text);">Kies een ticket links</h2><p style="margin:0;font-size:13.5px;">Alles wat op jouw akkoord of test wacht staat direct bovenaan onder <strong>Acties</strong>.</p></div></div>`;
+      pane.innerHTML = `<div class="detail-empty"><div><h2 style="margin:0 0 6px;font-size:18px;color:var(--text);">Kies een ticket links</h2><p style="margin:0;font-size:13.5px;">Alles wat op jouw akkoord of test wacht staat direct bovenaan onder <strong>Jouw beurt</strong>.</p></div></div>`;
       return;
     }
 
     const key = itemKey(item);
     const comments = state.commentsCache.get(key) || [];
-    const mockupUrl = extractMockupUrl(item, comments);
+    const mockups = extractMockups(item, comments);
+    const latestIdx = mockups.length - 1;
+    const protoIdx = (state.selectedProtoIdx >= 0 && state.selectedProtoIdx < mockups.length)
+      ? state.selectedProtoIdx
+      : latestIdx;
+    const activeMockup = protoIdx >= 0 ? mockups[protoIdx] : null;
     const prUrl = extractPrUrl(item, comments);
     const previewLinks = extractPreviewLinks(item, comments);
     const screenshots = extractScreenshots(item, comments);
     const buildNum = extractBuildNumber(item);
 
     const activeSubtab = state.detailSubtab === "auto"
-      ? (item.status === "Prototype" && mockupUrl ? "proto" : "overview")
+      ? (item.status === "Prototype" && activeMockup ? "proto" : "overview")
       : state.detailSubtab;
 
-    // Status-specific instruction + buttons
+    // Status-specific instruction + buttons (honest & plain Dutch)
     let bannerCls = "agent";
-    let bannerText = "Lopend bij de agents — jij hoeft nu niets te doen.";
+    let bannerText = "Lopend bij een agent — jij hoeft nu niets te doen.";
     let actionHtml = "";
 
     if (item.status === "Prototype" && item.waiting === "Human") {
       bannerCls = "proto";
-      bannerText = "<strong>Jouw actie:</strong> beoordeel het prototype hieronder. Akkoord = direct naar <strong>Bouwen</strong>; anders typ je feedback en stuur je terug naar Design.";
+      bannerText = "<strong>Jouw actie:</strong> bekijk het nieuwste prototype. Akkoord = direct bouwen; anders stuur je feedback terug.";
       actionHtml = `
-        <button class="btn btn-approve" id="actApproveBuild" type="button">✓ Goedkeuren → Bouwen</button>
+        <button class="btn btn-approve" id="actApproveBuild" type="button">✓ Goedkeuren &amp; bouwen</button>
         <button class="btn btn-warn" id="actFeedbackDesign" type="button">↩ Feedback → Design</button>`;
     } else if (item.status === "Testen" && item.waiting === "Human") {
       bannerCls = "test";
-      const targetHint = buildNum ? `TestFlight DEV build #${buildNum}` : (previewLinks.length ? "de live preview-link" : "DEV TestFlight / preview");
-      bannerText = `<strong>Jouw actie:</strong> test dit ticket op <strong>${escapeHtml(targetHint)}</strong>. Akkoord = naar Pre-release; anders stuur je feedback terug.`;
+      const targetHint = buildNum ? `TestFlight DEV #${buildNum}` : (previewLinks.length ? "de live preview" : "DEV TestFlight / preview");
+      bannerText = `<strong>Jouw actie:</strong> test op <strong>${escapeHtml(targetHint)}</strong>. Werkt alles? Zet door naar Pre-release.`;
       actionHtml = `
         <button class="btn btn-approve" id="actApprovePre" type="button">✓ Goedkeuren → Pre-release</button>
-        <button class="btn btn-warn" id="actBackBuild" type="button">↩ Terug naar Bouwen</button>
-        <button class="btn" id="actBackProto" type="button">🎨 Terug naar Prototype</button>`;
-    } else if (item.status === "Idee") {
+        <button class="btn btn-warn" id="actBackBuild" type="button">↩ Aanpassing nodig</button>
+        <button class="btn" id="actBackProto" type="button">🎨 Nieuw prototype</button>`;
+    } else if (item.status === "Idee" || item.status === "Geparkeerd") {
       bannerCls = "proto";
       bannerText = isLater(item)
-        ? "Geparkeerd als <strong>#later</strong>. Klik op <em>Direct prototypen</em> zodra je hem wilt oppakken."
-        : "<strong>Triage:</strong> laat direct een prototype maken, bouw hem meteen of parkeer met <strong>#later</strong>.";
+        ? "<strong>Geparkeerd (#later).</strong> Blijft staan tot jij hem wilt oppakken."
+        : "<strong>Idee:</strong> kies of er direct een prototype moet komen of parkeer met <strong>#later</strong>.";
       actionHtml = `
-        <button class="btn btn-primary" id="actToProto" type="button">🎨 Direct prototypen</button>
+        <button class="btn btn-primary" id="actToProto" type="button">🎨 Maak prototype</button>
         <button class="btn btn-approve" id="actApproveBuild" type="button">🔧 Direct bouwen</button>
         ${isLater(item)
           ? `<button class="btn" id="actUnlater" type="button">▶ Haal uit #later</button>`
           : `<button class="btn btn-muted" id="actLater" type="button">⏸ Parkeer (#later)</button>`}`;
     } else if (item.status === "Pre-release") {
       bannerCls = "test";
-      bannerText = "Klaar voor release. Gebruik het commentveld onderaan voor release-opmerkingen.";
+      bannerText = "<strong>Klaar voor release.</strong> Gebruik het reactieveld onderaan voor release-opmerkingen.";
+    } else if (isQueuedDevWave(item)) {
+      bannerCls = "agent";
+      bannerText = "<strong>Wacht op volgende DEV-golf</strong> (geen agent actief) — al gebouwd &amp; QA-goedgekeurd; schuift automatisch mee zodra je huidige DEV-batch vrijkomt.";
+    } else if (isActiveAgent(item)) {
+      bannerCls = "agent";
+      bannerText = `<strong>Actief bij agents (${escapeHtml(item.status)}${item.waiting && item.waiting !== "None" ? " · " + escapeHtml(item.waiting) : ""})</strong> — jij hoeft nu niets te doen.`;
     }
 
-    const quickLinks = [
-      `<a class="btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">GitHub #${item.number} ↗</a>`,
-      prUrl ? `<a class="btn" href="${escapeHtml(prUrl)}" target="_blank" rel="noopener">Open PR ↗</a>` : "",
-      ...previewLinks.map((u, idx) => `<a class="btn btn-primary" href="${escapeHtml(u)}" target="_blank" rel="noopener">Live Preview${previewLinks.length > 1 ? ` ${idx + 1}` : ""} ↗</a>`)
+    const compactLinks = [
+      ...previewLinks.map((u, idx) => `<a class="meta-link primary" href="${escapeHtml(u)}" target="_blank" rel="noopener">Live Preview${previewLinks.length > 1 ? ` ${idx + 1}` : ""} ↗</a>`),
+      prUrl ? `<a class="meta-link" href="${escapeHtml(prUrl)}" target="_blank" rel="noopener">PR ↗</a>` : "",
+      `<a class="meta-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">GitHub #${item.number} ↗</a>`
     ].filter(Boolean).join("");
 
     let bodyContent = "";
-    if (activeSubtab === "proto" && mockupUrl) {
+    if (activeSubtab === "proto" && activeMockup) {
+      const versionBadge = activeMockup.isLatest
+        ? `<span class="pill pill-mockup">Laatste versie · v${activeMockup.version}${activeMockup.date ? ` (${escapeHtml(activeMockup.date)})` : ""}</span>`
+        : `<span class="pill pill-test">Oudere versie · v${activeMockup.version} van ${mockups.length}</span>`;
+      const versionPicker = mockups.length > 1
+        ? `<select class="proto-select" id="protoVersionSelect" aria-label="Kies prototypeversie">
+            ${mockups.slice().reverse().map((m) => {
+              const i = m.version - 1;
+              const lbl = `v${m.version}${m.isLatest ? " (nieuwste)" : ""}${m.date ? " · " + m.date : ""}`;
+              return `<option value="${i}" ${i === protoIdx ? "selected" : ""}>${escapeHtml(lbl)}</option>`;
+            }).join("")}
+          </select>`
+        : "";
       bodyContent = `
         <div class="proto-stage">
           <div class="proto-bar">
-            <span>Interactief prototype (live)</span>
-            <a href="${escapeHtml(mockupUrl)}" target="_blank" rel="noopener">Open groot in nieuw tabblad ↗</a>
+            <div class="proto-bar-left">${versionBadge}${versionPicker}</div>
+            <a href="${escapeHtml(activeMockup.url)}" target="_blank" rel="noopener">Open groot ↗</a>
           </div>
           <iframe class="proto-frame" id="protoIframe" sandbox="allow-scripts allow-forms allow-same-origin" title="Prototype"></iframe>
         </div>`;
@@ -666,26 +977,46 @@
         ? comments.map((c) => `
           <div class="comment-item">
             <div class="comment-head"><strong>${escapeHtml(c.author)}</strong><span>${escapeHtml((c.createdAt || "").replace("T", " ").slice(0, 16))}</span></div>
-            <pre class="md-pre">${escapeHtml(c.body)}</pre>
+            ${renderMarkdown(c.body)}
           </div>`).join("")
         : `<div class="info-card" style="color:var(--muted);">Nog geen reacties op dit ticket.</div>`;
     } else {
       const shotsHtml = screenshots.length ? `
         <div class="info-card">
-          <h3>Screenshots (${screenshots.length})</h3>
+          <h3>Screenshots (${screenshots.length}) <span style="font-weight:500;color:var(--muted);font-size:12px;">· klik om groot te zien</span></h3>
           <div class="shots-grid">
             ${screenshots.map((u, i) => `
-              <a class="shot-thumb" href="${escapeHtml(u)}" target="_blank" rel="noopener">
-                <img src="${escapeHtml(u)}" alt="Screenshot ${i + 1}" loading="lazy" />
-                <span>Screenshot ${i + 1} ↗</span>
-              </a>`).join("")}
+              <button class="shot-thumb" type="button" data-shot-idx="${i}">
+                <div class="shot-img-wrap">
+                  <div class="shot-status">Laden…</div>
+                  <img data-auth-src="${escapeHtml(u)}" alt="Screenshot ${i + 1}" loading="lazy" />
+                </div>
+                <span class="shot-cap"><span>Screenshot ${i + 1}</span><span>⤢</span></span>
+              </button>`).join("")}
           </div>
         </div>` : "";
+
+      const { summaryRows, restBody } = parseOverviewBlock(item.body);
+      const summaryHtml = summaryRows.length ? `
+        <div class="summary-list">
+          ${summaryRows.map((r) => `
+            <div class="summary-row">
+              <div class="summary-key">${escapeHtml(r.key)}</div>
+              <div class="summary-val md">${renderInlineMd(escapeHtml(r.val))}</div>
+            </div>`).join("")}
+        </div>` : "";
+
+      const cleanedRest = cleanRawMarkdown(summaryRows.length ? restBody : item.body, { hideScreenshotLines: screenshots.length > 0 });
+      const detailsHtml = summaryRows.length && cleanedRest
+        ? `<details class="md-details"><summary>▾ Toon volledige ticket-omschrijving</summary>${renderMarkdown(cleanedRest, { hideScreenshotLines: screenshots.length > 0 })}</details>`
+        : (!summaryRows.length ? renderMarkdown(item.body, { hideScreenshotLines: screenshots.length > 0 }) : "");
+
       bodyContent = `
         ${shotsHtml}
         <div class="info-card">
-          <h3>Ticketoverzicht</h3>
-          <pre class="md-pre">${escapeHtml(item.body || "(geen omschrijving)")}</pre>
+          <h3>${summaryRows.length ? "Samenvatting" : "Omschrijving"}</h3>
+          ${summaryHtml}
+          ${detailsHtml}
         </div>`;
     }
 
@@ -693,31 +1024,27 @@
       <div class="detail-header">
         <div>
           <button class="btn mobile-back" id="btnMobileBack" type="button">← Terug naar lijst</button>
-          <div class="detail-top">
-            <div>
-              <div class="pill-row" style="margin-bottom:6px;">
-                ${statusPill(item)}
-                <span class="pill pill-repo">${escapeHtml(item.repo)}#${item.number}</span>
-                ${buildNum ? `<span class="pill pill-mockup">TestFlight DEV #${escapeHtml(buildNum)}</span>` : ""}
-                ${isLater(item) ? `<span class="pill pill-later">#later</span>` : ""}
-              </div>
-              <h2 class="detail-title">${escapeHtml(item.title)}</h2>
+          <div class="detail-meta-row" style="margin-bottom:6px;">
+            <div class="pill-row">
+              ${isQueuedDevWave(item) ? `<span class="pill pill-repo">Wachtrij DEV-golf</span>` : statusPill(item)}
+              <span class="pill pill-repo">${escapeHtml(item.repoShort)}#${item.number}</span>
+              ${buildNum ? `<span class="pill pill-mockup">TF #${escapeHtml(buildNum)}</span>` : ""}
+              ${isLater(item) ? `<span class="pill pill-later">#later</span>` : ""}
             </div>
+            <div class="meta-links">${compactLinks}</div>
           </div>
+          <h2 class="detail-title">${escapeHtml(item.title)}</h2>
         </div>
 
         <div class="action-banner ${bannerCls}">
           <div>${bannerText}</div>
-          <div class="action-buttons">${actionHtml}</div>
+          ${actionHtml ? `<div class="action-buttons">${actionHtml}</div>` : ""}
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div class="detail-tabs">
-            ${mockupUrl ? `<button class="dtab ${activeSubtab === "proto" ? "active" : ""}" data-subtab="proto" type="button">Interactief Prototype</button>` : ""}
-            <button class="dtab ${activeSubtab === "overview" ? "active" : ""}" data-subtab="overview" type="button">Overzicht${screenshots.length ? ` &amp; Foto's (${screenshots.length})` : ""}</button>
-            <button class="dtab ${activeSubtab === "comments" ? "active" : ""}" data-subtab="comments" type="button">Reacties (${comments.length})</button>
-          </div>
-          <div class="action-buttons">${quickLinks}</div>
+        <div class="detail-tabs">
+          ${activeMockup ? `<button class="dtab ${activeSubtab === "proto" ? "active" : ""}" data-subtab="proto" type="button">Prototype${mockups.length > 1 ? ` (v${mockups.length})` : ""}</button>` : ""}
+          <button class="dtab ${activeSubtab === "overview" ? "active" : ""}" data-subtab="overview" type="button">Overzicht${screenshots.length ? ` &amp; Foto's (${screenshots.length})` : ""}</button>
+          <button class="dtab ${activeSubtab === "comments" ? "active" : ""}" data-subtab="comments" type="button">Reacties (${comments.length})</button>
         </div>
       </div>
 
@@ -725,7 +1052,7 @@
 
       <div class="composer">
         <textarea id="feedbackInput" rows="1" placeholder="Typ feedback of opmerking voor dit ticket…"></textarea>
-        <button class="btn btn-primary" id="btnSendComment" type="button">Plaats reactie</button>
+        <button class="btn btn-primary" id="btnSendComment" type="button">Plaats</button>
       </div>
     `;
 
@@ -737,8 +1064,22 @@
       b.onclick = () => { state.detailSubtab = b.dataset.subtab; renderDetail(); };
     });
 
+    const protoSelect = $("protoVersionSelect");
+    if (protoSelect) {
+      protoSelect.onchange = (e) => {
+        state.selectedProtoIdx = Number(e.target.value);
+        renderDetail();
+      };
+    }
+
+    pane.querySelectorAll(".shot-thumb").forEach((btn) => {
+      btn.onclick = () => openLightbox(screenshots, Number(btn.dataset.shotIdx));
+    });
+
+    hydrateAuthImages(pane);
+
     const iframe = $("protoIframe");
-    if (iframe && mockupUrl) loadPrototypeIntoIframe(iframe, mockupUrl);
+    if (iframe && activeMockup) loadPrototypeIntoIframe(iframe, activeMockup.url);
 
     async function runAction(fn, okMsg) {
       if (state.busy) return;
@@ -865,12 +1206,33 @@
       const list = filteredItems();
       if (window.innerWidth >= 900 && list.length && !list.some((i) => itemKey(i) === state.selectedKey)) {
         state.selectedKey = itemKey(list[0]);
-        state.activeDetailTab = "auto";
+        state.detailSubtab = "auto";
+        state.selectedProtoIdx = -1;
         if (!state.commentsCache.has(state.selectedKey)) loadIssueComments(list[0]);
       }
       renderSidebar();
       if (window.innerWidth >= 900) renderDetail();
     };
+  });
+  $("lbClose").onclick = closeLightbox;
+  $("lbPrev").onclick = () => {
+    const n = state.lightbox.urls.length;
+    if (!n) return;
+    state.lightbox.index = (state.lightbox.index - 1 + n) % n;
+    renderLightbox();
+  };
+  $("lbNext").onclick = () => {
+    const n = state.lightbox.urls.length;
+    if (!n) return;
+    state.lightbox.index = (state.lightbox.index + 1) % n;
+    renderLightbox();
+  };
+  $("lightbox").onclick = (e) => { if (e.target === $("lightbox")) closeLightbox(); };
+  document.addEventListener("keydown", (e) => {
+    if ($("lightbox").hidden) return;
+    if (e.key === "Escape") closeLightbox();
+    if (e.key === "ArrowLeft") $("lbPrev").click();
+    if (e.key === "ArrowRight") $("lbNext").click();
   });
   $("searchInput").oninput = (e) => { state.search = e.target.value; renderSidebar(); };
   $("btnRefresh").onclick = loadBoard;
