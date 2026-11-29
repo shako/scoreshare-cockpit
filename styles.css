@@ -89,12 +89,18 @@ a:hover { text-decoration: underline; }
   font-weight: 800;
   font-size: 15px;
   letter-spacing: -0.02em;
+  min-width: 0;
+}
+
+.brand-title {
+  white-space: nowrap;
 }
 
 .brand img {
   width: 28px;
   height: 28px;
   border-radius: 7px;
+  flex-shrink: 0;
 }
 
 .brand-sub {
@@ -134,7 +140,9 @@ a:hover { text-decoration: underline; }
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .icon-btn:hover { border-color: var(--border-strong); background: var(--surface-3); }
 .icon-btn:disabled { opacity: 0.55; cursor: default; }
@@ -337,7 +345,7 @@ a:hover { text-decoration: underline; }
   gap: 12px;
 }
 
-.mobile-back {
+.btn.mobile-back {
   display: none;
   margin-bottom: 4px;
 }
@@ -589,9 +597,16 @@ a:hover { text-decoration: underline; }
   .workspace { grid-template-columns: 1fr; }
   .workspace.mobile-detail .sidebar { display: none; }
   .workspace:not(.mobile-detail) .detail { display: none; }
-  .mobile-back { display: inline-flex; }
+  .btn.mobile-back { display: inline-flex; }
   .detail-header { padding: 12px 14px; }
   .detail-body { padding: 12px 14px 20px; }
   .composer { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .proto-stage, .proto-frame { min-height: 460px; }
+}
+
+@media (max-width: 540px) {
+  .topbar { padding: 8px 12px; gap: 8px; }
+  .brand { font-size: 14px; gap: 8px; }
+  .icon-btn { padding: 0 10px; height: 34px; }
+  .hide-xs { display: none; }
 }

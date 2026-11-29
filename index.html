@@ -10,22 +10,22 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=1" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
         <img src="./icon.svg" alt="" />
-        <div>
-          <div>ScoreShare Cockpit</div>
+        <div class="brand-text">
+          <div class="brand-title">ScoreShare Cockpit</div>
           <div class="brand-sub"><span class="dot off" id="connDot"></span><span id="connLabel">Niet gekoppeld</span></div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="icon-btn" id="btnRefresh" type="button" title="Vernieuw GitHub-bord">↻ Vernieuw</button>
+        <button class="icon-btn" id="btnRefresh" type="button" title="Vernieuw GitHub-bord"><span>↻</span><span class="hide-xs"> Vernieuw</span></button>
         <button class="icon-btn" id="btnTheme" type="button" title="Wissel licht/donker">☀/☾</button>
-        <button class="icon-btn" id="btnToken" type="button">🔑 GitHub</button>
+        <button class="icon-btn" id="btnToken" type="button" title="GitHub-koppeling"><span>🔑</span><span class="hide-xs"> GitHub</span></button>
       </div>
     </header>
 
@@ -86,6 +86,6 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="./app.js?v=1"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>

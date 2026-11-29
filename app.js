@@ -862,7 +862,14 @@
   document.querySelectorAll(".ftab").forEach((b) => {
     b.onclick = () => {
       state.tab = b.dataset.tab;
+      const list = filteredItems();
+      if (window.innerWidth >= 900 && list.length && !list.some((i) => itemKey(i) === state.selectedKey)) {
+        state.selectedKey = itemKey(list[0]);
+        state.activeDetailTab = "auto";
+        if (!state.commentsCache.has(state.selectedKey)) loadIssueComments(list[0]);
+      }
       renderSidebar();
+      if (window.innerWidth >= 900) renderDetail();
     };
   });
   $("searchInput").oninput = (e) => { state.search = e.target.value; renderSidebar(); };
