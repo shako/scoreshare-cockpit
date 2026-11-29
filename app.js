@@ -1162,7 +1162,10 @@
     if ($("actLater")) {
       $("actLater").onclick = () => runAction(async () => {
         await toggleLaterLabel(item, true);
-      }, `#${item.number} geparkeerd met label #later`);
+        if (item.status !== "Idee" && item.status !== "Geparkeerd") {
+          await setBoardState(item, "Idee", "None");
+        }
+      }, `#${item.number} geparkeerd als #later`);
     }
 
     if ($("actUnlater")) {
