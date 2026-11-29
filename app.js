@@ -860,6 +860,7 @@
         const sel = state.selectedKey === key ? "selected" : "";
         const laterCls = isLater(it) ? "is-later" : "";
         const hasMockup = Boolean(extractMockupUrl(it, state.commentsCache.get(key) || []));
+        const hasPreview = extractPreviewLinks(it, state.commentsCache.get(key) || []).length > 0;
         const buildNum = extractBuildNumber(it);
         const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
         return `
@@ -872,7 +873,8 @@
             <div class="pill-row">
               ${isQueuedDevWave(it) ? queueBadge : statusPill(it)}
               ${it.repoShort !== "FootShare" ? `<span class="pill pill-repo">${escapeHtml(it.repoShort)}</span>` : ""}
-              ${hasMockup ? `<span class="pill pill-mockup">Prototype</span>` : ""}
+              ${(hasMockup && (it.status === "Prototype" || it.status === "Idee")) ? `<span class="pill pill-mockup">Prototype</span>` : ""}
+              ${(hasPreview && it.status === "Testen") ? `<span class="pill pill-mockup">Live Preview</span>` : ""}
               ${buildNum ? `<span class="pill pill-repo">TF #${escapeHtml(buildNum)}</span>` : ""}
               ${isLater(it) ? `<span class="pill pill-later">#later</span>` : ""}
             </div>
