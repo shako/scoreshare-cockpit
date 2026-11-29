@@ -38,6 +38,7 @@
                   bodyHTML
                   url
                   state
+                  createdAt
                   updatedAt
                   repository { name nameWithOwner }
                   labels(first: 20) { nodes { name color } }
@@ -619,6 +620,7 @@
             title: c.title,
             body: c.body || "",
             url: c.url,
+            createdAt: c.createdAt,
             updatedAt: c.updatedAt,
             status: st,
             waiting: node.waiting?.name || "None",
@@ -769,6 +771,16 @@
     }
   }
 
+  function formatDateTime(iso) {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString("nl-BE", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (_) {
+      return String(iso).replace("T", " ").slice(0, 16);
+    }
+  }
+
   function escapeHtml(s) {
     return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
   }
@@ -851,7 +863,7 @@
       const queued = list.filter(isQueuedDevWave);
       const rest = list.filter((i) => !running.includes(i) && !queued.includes(i));
       if (running.length) groups.push(["pipe:active", "⚡ Actief bij agents", "accent-web", running]);
-      if (queued.length) groups.push(["pipe:queue", "⏳ Wacht op volgende DEV-golf", "accent-muted", queued]);
+      if (queued.length) groups.push(["pipe:queue", "⏳ Wacht op TestFlight-ruimte (al gebouwd)", "accent-muted", queued]);
       if (rest.length) groups.push(["pipe:other", "⛔ Overig in pipeline", "accent-test", rest]);
     } else {
       groups.push(["all:open", "Alle open tickets", "accent-web", list]);
@@ -861,8 +873,11 @@
     container.innerHTML = liveHtml + groups.map(([gid, label, accentCls, items]) => {
       const collapsed = !searchActive && state.collapsedGroups.has(gid);
       return `
-        <button class="group-header ${accentCls} ${collapsed ? "collapsed" : ""}" data-gid="${escapeHtml(gid)}" type="button" aria-expanded="${!collapsed}">
-          <span class="group-header-left"><span class="group-chev">▾</span><span>${escapeHtml(label)}</span></span>
+        <button class="group-header ${accentCls} ${collapsed ? "collapsed" : ""}" data-gid="${escapeHtml(gid)}" type="button" aria-expanded="${!collapsed}" title="${collapsed ? "Uitklappen" : "Inklappen"}">
+          <span class="group-header-left">
+            <span class="group-chev" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+            <span>${escapeHtml(label)}</span>
+          </span>
           <span class="group-cnt">${items.length}</span>
         </button>
         <div class="group-items" ${collapsed ? "hidden" : ""}>
@@ -875,7 +890,7 @@
             const hasPreview = previewUrls.length > 0;
             const isFollowDev = previewUrls.some((u) => u.includes("/follow-dev"));
             const buildNum = extractBuildNumber(it);
-            const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
+            const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wacht op TestFlight</span>` : "";
             return `
               <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
                 <div class="card-meta">
@@ -1014,7 +1029,7 @@
       bannerText = "<strong>Goedgekeurd &amp; klaar voor live release.</strong> Gaat mee zodra we de volgende release (website of App Store) live zetten.";
     } else if (isQueuedDevWave(item)) {
       bannerCls = "agent";
-      bannerText = "<strong>Wacht op volgende DEV-golf</strong> (geen agent actief) — al gebouwd &amp; QA-goedgekeurd; schuift automatisch mee zodra je huidige DEV-batch vrijkomt.";
+      bannerText = "<strong>Al gebouwd &amp; gekeurd — wacht op ruimte in TestFlight DEV</strong> (geen agent actief). Deze code raakt dezelfde bestanden als de tickets die nu al in TestFlight DEV staan. Zodra die huidige TestFlight-tickets naar <code>main</code> gaan, komt deze automatisch in de volgende TestFlight DEV-build.";
     } else if (isActiveAgent(item)) {
       bannerCls = "agent";
       bannerText = `<strong>Actief bij agents (${escapeHtml(item.status)}${item.waiting && item.waiting !== "None" ? " · " + escapeHtml(item.waiting) : ""})</strong> — jij hoeft nu niets te doen.`;
@@ -1026,6 +1041,7 @@
         return `<a class="meta-link primary" href="${escapeHtml(u)}" target="_blank" rel="noopener">${lbl}${previewLinks.length > 1 ? ` ${idx + 1}` : ""} ↗</a>`;
       }),
       prUrl ? `<a class="meta-link" href="${escapeHtml(prUrl)}" target="_blank" rel="noopener">PR ↗</a>` : "",
+      `<button class="meta-link" id="btnCopyUrl" type="button" title="Kopieer GitHub-link">📋 Kopieer link</button>`,
       `<a class="meta-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">GitHub #${item.number} ↗</a>`
     ].filter(Boolean).join("");
 
@@ -1105,7 +1121,7 @@
           <button class="btn mobile-back" id="btnMobileBack" type="button">← Terug naar lijst</button>
           <div class="detail-meta-row" style="margin-bottom:6px;">
             <div class="pill-row">
-              ${isQueuedDevWave(item) ? `<span class="pill pill-repo">Wachtrij DEV-golf</span>` : statusPill(item)}
+              ${isQueuedDevWave(item) ? `<span class="pill pill-repo">Wacht op TestFlight</span>` : statusPill(item)}
               <span class="pill pill-repo">${escapeHtml(item.repoShort)}#${item.number}</span>
               ${buildNum ? `<span class="pill pill-mockup">TF #${escapeHtml(buildNum)}</span>` : ""}
               ${isLater(item) ? `<span class="pill pill-later">#later</span>` : ""}
@@ -1113,6 +1129,10 @@
             <div class="meta-links">${compactLinks}</div>
           </div>
           <h2 class="detail-title">${escapeHtml(item.title)}</h2>
+          <div class="detail-dates">
+            ${item.createdAt ? `<span>Aangemaakt: ${escapeHtml(formatDateTime(item.createdAt))}</span>` : ""}
+            ${item.updatedAt ? `<span>Laatst gewijzigd: ${escapeHtml(formatDateTime(item.updatedAt))}</span>` : ""}
+          </div>
         </div>
 
         <div class="action-banner ${bannerCls}">
@@ -1139,6 +1159,20 @@
     const backBtn = $("btnMobileBack");
     if (backBtn) backBtn.onclick = () => $("workspace").classList.remove("mobile-detail");
 
+    const copyBtn = $("btnCopyUrl");
+    if (copyBtn) {
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(item.url);
+          copyBtn.textContent = "✓ Gekopieerd";
+          showToast(`Link gekopieerd: ${item.repoShort}#${item.number}`);
+          setTimeout(() => { copyBtn.textContent = "📋 Kopieer link"; }, 1800);
+        } catch (_) {
+          window.prompt("Kopieer ticket-URL:", item.url);
+        }
+      };
+    }
+
     pane.querySelectorAll(".dtab").forEach((b) => {
       b.onclick = () => { state.detailSubtab = b.dataset.subtab; renderDetail(); };
     });
@@ -1160,15 +1194,23 @@
     const iframe = $("protoIframe");
     if (iframe && activeMockup) loadPrototypeIntoIframe(iframe, activeMockup.url);
 
-    async function runAction(fn, okMsg) {
+    async function runAction(btnEl, busyLabel, fn, okMsg) {
       if (state.busy) return;
       state.busy = true;
+      const allActionBtns = pane.querySelectorAll(".action-banner button, #btnSendComment");
+      allActionBtns.forEach((b) => { b.disabled = true; });
+      const origHtml = btnEl ? btnEl.innerHTML : "";
+      if (btnEl) {
+        btnEl.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel || "Bezig…")}</span>`;
+      }
       try {
         await fn();
         showToast(okMsg);
         renderAll();
       } catch (err) {
         showToast(`Fout: ${err.message}`);
+        if (btnEl) btnEl.innerHTML = origHtml;
+        allActionBtns.forEach((b) => { b.disabled = false; });
       } finally {
         state.busy = false;
       }
@@ -1177,7 +1219,7 @@
     const fb = () => ($("feedbackInput")?.value || "").trim();
 
     if ($("actApproveBuild")) {
-      $("actApproveBuild").onclick = () => runAction(async () => {
+      $("actApproveBuild").onclick = (e) => runAction(e.currentTarget, "Start bouwen…", async () => {
         if (fb()) await postComment(item, fb());
         await toggleLaterLabel(item, false);
         await setBoardState(item, "Bouwen", "Dev");
@@ -1187,10 +1229,10 @@
     }
 
     if ($("actFeedbackDesign")) {
-      $("actFeedbackDesign").onclick = () => {
+      $("actFeedbackDesign").onclick = (e) => {
         const text = fb();
         if (!text) { showToast("Typ eerst onderaan je feedback voordat je terugstuurt."); $("feedbackInput").focus(); return; }
-        runAction(async () => {
+        runAction(e.currentTarget, "Versturen…", async () => {
           await postComment(item, text);
           await setBoardState(item, "Prototype", "Design");
         }, `Feedback gepost → terug naar Prototype · Design`);
@@ -1198,17 +1240,17 @@
     }
 
     if ($("actApprovePre")) {
-      $("actApprovePre").onclick = () => runAction(async () => {
+      $("actApprovePre").onclick = (e) => runAction(e.currentTarget, "Goedkeuren…", async () => {
         if (fb()) await postComment(item, fb());
         await setBoardState(item, "Pre-release", "Human");
-      }, `#${item.number} goedgekeurd → Pre-release`);
+      }, `#${item.number} goedgekeurd → klaar voor live release`);
     }
 
     if ($("actBackBuild")) {
-      $("actBackBuild").onclick = () => {
+      $("actBackBuild").onclick = (e) => {
         const text = fb();
         if (!text) { showToast("Typ eerst onderaan wat er aangepast moet worden."); $("feedbackInput").focus(); return; }
-        runAction(async () => {
+        runAction(e.currentTarget, "Terugsturen…", async () => {
           await postComment(item, text);
           await setBoardState(item, "Bouwen", "Dev");
           await triggerOrchestratorIfFootShare(item);
@@ -1217,10 +1259,10 @@
     }
 
     if ($("actBackProto")) {
-      $("actBackProto").onclick = () => {
+      $("actBackProto").onclick = (e) => {
         const text = fb();
         if (!text) { showToast("Typ eerst onderaan je feedback voor het nieuwe prototype."); $("feedbackInput").focus(); return; }
-        runAction(async () => {
+        runAction(e.currentTarget, "Terugsturen…", async () => {
           await postComment(item, text);
           await setBoardState(item, "Prototype", "Design");
         }, `Feedback gepost → terug naar Prototype · Design`);
@@ -1228,7 +1270,7 @@
     }
 
     if ($("actToProto")) {
-      $("actToProto").onclick = () => runAction(async () => {
+      $("actToProto").onclick = (e) => runAction(e.currentTarget, "Starten…", async () => {
         if (fb()) await postComment(item, fb());
         await toggleLaterLabel(item, false);
         await setBoardState(item, "Prototype", "Design");
@@ -1236,7 +1278,7 @@
     }
 
     if ($("actLater")) {
-      $("actLater").onclick = () => runAction(async () => {
+      $("actLater").onclick = (e) => runAction(e.currentTarget, "Parkeren…", async () => {
         await toggleLaterLabel(item, true);
         if (item.status !== "Idee" && item.status !== "Geparkeerd") {
           await setBoardState(item, "Idee", "None");
@@ -1245,15 +1287,15 @@
     }
 
     if ($("actUnlater")) {
-      $("actUnlater").onclick = () => runAction(async () => {
+      $("actUnlater").onclick = (e) => runAction(e.currentTarget, "Activeren…", async () => {
         await toggleLaterLabel(item, false);
       }, `Label #later verwijderd van #${item.number}`);
     }
 
-    $("btnSendComment").onclick = () => {
+    $("btnSendComment").onclick = (e) => {
       const text = fb();
       if (!text) return;
-      runAction(async () => {
+      runAction(e.currentTarget, "Plaatsen…", async () => {
         await postComment(item, text);
         $("feedbackInput").value = "";
       }, `Reactie geplaatst op #${item.number}`);
