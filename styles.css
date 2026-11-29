@@ -676,7 +676,7 @@ a:hover { text-decoration: underline; }
 
 .shots-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
   gap: 12px;
 }
 .shot-thumb {
@@ -694,8 +694,9 @@ a:hover { text-decoration: underline; }
 .shot-thumb:hover { border-color: var(--accent); transform: translateY(-1px); }
 .shot-img-wrap {
   width: 100%;
-  height: 240px;
-  background: var(--surface-3);
+  height: 360px;
+  padding: 6px;
+  background: #090d14;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -705,9 +706,9 @@ a:hover { text-decoration: underline; }
 .shot-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top;
+  object-fit: contain;
   display: block;
+  border-radius: 6px;
 }
 .shot-status {
   position: absolute;
@@ -866,7 +867,7 @@ a:hover { text-decoration: underline; }
   .action-buttons { width: 100%; }
   .action-buttons .btn { flex: 1 1 auto; justify-content: center; min-height: 42px; }
   .shots-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .shot-img-wrap { height: 200px; }
+  .shot-img-wrap { height: 290px; }
   .composer { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .proto-stage, .proto-frame { min-height: 440px; }
   .summary-row { grid-template-columns: 1fr; gap: 2px; }

@@ -34,6 +34,7 @@
                   number
                   title
                   body
+                  bodyHTML
                   url
                   state
                   updatedAt
@@ -163,6 +164,7 @@
     commentsCache: new Map(),
     protoHtmlCache: new Map(),
     imageBlobCache: new Map(),
+    signedAttachments: new Map(),
     lightbox: { urls: [], index: 0 },
     busy: false
   };
@@ -223,32 +225,50 @@
   }
 
   function extractMockups(item, comments = []) {
-    // Chronological order: issue body first, then comments oldest -> newest
-    const sources = [
-      { text: item.body || "", date: item.updatedAt || "" },
-      ...comments.map((c) => ({ text: c.body || "", date: c.createdAt || "" }))
-    ];
+    // 1. Scan comments oldest -> newest so chronological order is ALWAYS exact.
+    // 2. Only add URLs from item.body if not already seen in comments (since ## Overzicht mirrors the latest URL).
     const htmlPreviewRe = /https:\/\/htmlpreview\.github\.io\/\?https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+/g;
     const rawGistRe = /https:\/\/gist\.githubusercontent\.com\/[^\s)\]"'<>]+\.html/g;
-    const byRaw = new Map();
-    const list = [];
-    const addUrl = (previewUrl, date) => {
+    const ordered = [];
+    const indexByKey = new Map();
+
+    const addUrl = (previewUrl, date, fromBody) => {
       const raw = rawGistFromPreview(previewUrl) || previewUrl;
-      if (byRaw.has(raw)) return;
-      byRaw.set(raw, true);
-      const fileName = decodeURIComponent((raw.split("/").pop() || "prototype.html").replace(/\.html$/i, ""));
-      list.push({ url: previewUrl, rawUrl: raw, fileName, date: (date || "").slice(0, 10) });
+      // Deduplicate by gist id + filename so identical raw/htmlpreview links collapse cleanly
+      const parts = raw.split("/");
+      const fileName = decodeURIComponent((parts[parts.length - 1] || "prototype.html").replace(/\.html$/i, ""));
+      const dedupeKey = raw;
+      if (indexByKey.has(dedupeKey)) {
+        if (!fromBody) {
+          // Re-referenced in a newer comment -> move to latest position
+          const prevIdx = indexByKey.get(dedupeKey);
+          const existing = ordered.splice(prevIdx, 1)[0];
+          existing.date = (date || existing.date || "").slice(0, 10);
+          ordered.push(existing);
+          ordered.forEach((m, i) => indexByKey.set(m.rawUrl, i));
+        }
+        return;
+      }
+      const entry = { url: previewUrl, rawUrl: raw, fileName, date: (date || "").slice(0, 10) };
+      indexByKey.set(dedupeKey, ordered.length);
+      ordered.push(entry);
     };
-    for (const src of sources) {
-      const m1 = src.text.match(htmlPreviewRe) || [];
-      m1.forEach((u) => addUrl(u, src.date));
-      const m2 = src.text.match(rawGistRe) || [];
-      m2.forEach((u) => addUrl(`https://htmlpreview.github.io/?${u}`, src.date));
-    }
-    return list.map((m, idx) => ({
+
+    const scanText = (text, date, fromBody) => {
+      const m1 = String(text || "").match(htmlPreviewRe) || [];
+      m1.forEach((u) => addUrl(u, date, fromBody));
+      const m2 = String(text || "").match(rawGistRe) || [];
+      m2.forEach((u) => addUrl(`https://htmlpreview.github.io/?${u}`, date, fromBody));
+    };
+
+    comments.forEach((c) => scanText(c.body, c.createdAt, false));
+    // Add any body-only URLs (e.g. before comments load, or if mockup only lives in issue body)
+    scanText(item.body, item.updatedAt, true);
+
+    return ordered.map((m, idx) => ({
       ...m,
       version: idx + 1,
-      isLatest: idx === list.length - 1
+      isLatest: idx === ordered.length - 1
     }));
   }
 
@@ -317,8 +337,23 @@
     return { owner: m[1], repo: m[2], ref: m[3], path: m[4] };
   }
 
+  function indexSignedAttachments(html) {
+    if (!html) return;
+    const re = /https:\/\/private-user-images\.githubusercontent\.com\/[^"'\s<>]+?([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})[^"'\s<>]*/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      const signed = m[0].replace(/&amp;/g, "&");
+      state.signedAttachments.set(m[1].toLowerCase(), signed);
+    }
+  }
+
   async function resolveAuthImage(url) {
     if (!url) return null;
+    const assetMatch = String(url).match(/user-attachments\/assets\/([a-f0-9-]+)/i);
+    if (assetMatch) {
+      const signed = state.signedAttachments.get(assetMatch[1].toLowerCase());
+      if (signed) return signed;
+    }
     if (state.imageBlobCache.has(url)) return state.imageBlobCache.get(url);
     const parsed = parseGithubRawUrl(url);
     if (parsed && state.token) {
@@ -573,6 +608,7 @@
           if (node.isArchived || !c || c.state !== "OPEN") continue;
           const st = node.status?.name || "Idee";
           if (["Live", "Gereed", "Done", "Archief"].includes(st)) continue;
+          indexSignedAttachments(c.bodyHTML || "");
           items.push({
             itemId: node.id,
             repo: c.repository.nameWithOwner,
@@ -633,7 +669,10 @@
       return;
     }
     try {
-      const comments = await ghRest(`/repos/${item.repo}/issues/${item.number}/comments?per_page=30`);
+      const comments = await ghRest(`/repos/${item.repo}/issues/${item.number}/comments?per_page=30`, {
+        headers: { "Accept": "application/vnd.github.full+json" }
+      });
+      comments.forEach((c) => indexSignedAttachments(c.body_html || ""));
       state.commentsCache.set(key, comments.map((c) => ({
         author: c.user?.login || "unknown",
         createdAt: c.created_at,
@@ -956,13 +995,13 @@
     let bodyContent = "";
     if (activeSubtab === "proto" && activeMockup) {
       const versionBadge = activeMockup.isLatest
-        ? `<span class="pill pill-mockup">Laatste versie · v${activeMockup.version}${activeMockup.date ? ` (${escapeHtml(activeMockup.date)})` : ""}</span>`
-        : `<span class="pill pill-test">Oudere versie · v${activeMockup.version} van ${mockups.length}</span>`;
+        ? `<span class="pill pill-mockup">Nieuwste · ${escapeHtml(activeMockup.fileName)}${activeMockup.date ? ` (${escapeHtml(activeMockup.date)})` : ""}</span>`
+        : `<span class="pill pill-test">Oudere versie · ${escapeHtml(activeMockup.fileName)}${activeMockup.date ? ` (${escapeHtml(activeMockup.date)})` : ""}</span>`;
       const versionPicker = mockups.length > 1
         ? `<select class="proto-select" id="protoVersionSelect" aria-label="Kies prototypeversie">
             ${mockups.slice().reverse().map((m) => {
               const i = m.version - 1;
-              const lbl = `v${m.version}${m.isLatest ? " (nieuwste)" : ""}${m.date ? " · " + m.date : ""}`;
+              const lbl = `${m.isLatest ? "★ Nieuwste: " : ""}${m.fileName}${m.date ? " · " + m.date : ""}`;
               return `<option value="${i}" ${i === protoIdx ? "selected" : ""}>${escapeHtml(lbl)}</option>`;
             }).join("")}
           </select>`
