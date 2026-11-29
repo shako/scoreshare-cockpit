@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=10" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
 </head>
 <body>
   <div class="app">
@@ -47,6 +47,11 @@
         </div>
         <div class="search-row">
           <input class="search-input" id="searchInput" type="search" placeholder="Zoek op #nummer, titel of repo…" />
+          <select class="sort-select" id="sortSelect" aria-label="Sorteer tickets" title="Sorteer tickets">
+            <option value="updated">Gewijzigd ↓</option>
+            <option value="created">Aangemaakt ↓</option>
+            <option value="number">Nummer ↓</option>
+          </select>
         </div>
         <div class="card-list" id="cardList"></div>
       </aside>
@@ -97,6 +102,6 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="./app.js?v=10"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

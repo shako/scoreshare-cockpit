@@ -6,6 +6,7 @@
   const TOKEN_KEY = "scoreshare_cockpit_gh_token";
   const THEME_KEY = "scoreshare_cockpit_theme";
   const COLLAPSED_KEY = "scoreshare_cockpit_collapsed_groups";
+  const SORT_KEY = "scoreshare_cockpit_sort";
 
   const SNAPSHOT_QUERY = `
     query($owner: String!, $number: Int!, $endCursor: String) {
@@ -160,6 +161,7 @@
     liveRuns: [],
     tab: "mine",
     search: "",
+    sortBy: localStorage.getItem(SORT_KEY) || "updated",
     selectedKey: null,
     detailSubtab: "auto", // "proto" | "overview" | "comments"
     selectedProtoIdx: -1, // -1 = always latest version
@@ -799,7 +801,7 @@
 
   function filteredItems() {
     const q = state.search.trim().toLowerCase();
-    return state.items.filter((it) => {
+    const list = state.items.filter((it) => {
       const bucket = classifyItem(it);
       if (state.tab === "mine" && bucket !== "mine") return false;
       if (state.tab === "ideas" && bucket !== "ideas") return false;
@@ -809,6 +811,12 @@
         if (!hay.includes(q)) return false;
       }
       return true;
+    });
+    const ts = (iso) => (iso ? new Date(iso).getTime() : 0);
+    return list.sort((a, b) => {
+      if (state.sortBy === "created") return ts(b.createdAt || b.updatedAt) - ts(a.createdAt || a.updatedAt);
+      if (state.sortBy === "number") return (b.number || 0) - (a.number || 0);
+      return ts(b.updatedAt) - ts(a.updatedAt);
     });
   }
 
@@ -899,7 +907,7 @@
               <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
                 <div class="card-meta">
                   <span><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong></span>
-                  <span>${escapeHtml(it.updatedAt ? it.updatedAt.slice(0, 10) : "")}</span>
+                  <span>${escapeHtml((state.sortBy === "created" ? (it.createdAt || it.updatedAt) : it.updatedAt || "").slice(0, 10))}</span>
                 </div>
                 <div class="card-title">${escapeHtml(it.title)}</div>
                 <div class="pill-row">
@@ -1367,6 +1375,12 @@
     if (e.key === "ArrowRight") $("lbNext").click();
   });
   $("searchInput").oninput = (e) => { state.search = e.target.value; renderSidebar(); };
+  $("sortSelect").value = state.sortBy;
+  $("sortSelect").onchange = (e) => {
+    state.sortBy = e.target.value;
+    localStorage.setItem(SORT_KEY, state.sortBy);
+    renderSidebar();
+  };
   $("btnRefresh").onclick = loadBoard;
   $("btnToken").onclick = openTokenModal;
   $("btnCancelModal").onclick = closeTokenModal;

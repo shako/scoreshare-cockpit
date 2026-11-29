@@ -212,6 +212,7 @@ a:hover { text-decoration: underline; }
 
 .search-input {
   flex: 1;
+  min-width: 0;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -221,6 +222,17 @@ a:hover { text-decoration: underline; }
 .search-input:focus {
   outline: 2px solid var(--accent);
   border-color: transparent;
+}
+.sort-select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .card-list {
