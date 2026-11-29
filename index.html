@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div class="app">
@@ -33,15 +33,15 @@
       <aside class="sidebar">
         <div class="filter-tabs" id="filterTabs">
           <button class="ftab active" data-tab="mine" type="button">
-            <span>Jouw beurt</span><span class="cnt" id="cntMine">0</span>
-          </button>
-          <button class="ftab" data-tab="ideas" type="button">
-            <span>Ideeën</span><span class="cnt" id="cntIdeas">0</span>
+            <span>👤 Jouw beurt</span><span class="cnt" id="cntMine">0</span>
           </button>
           <button class="ftab" data-tab="pipeline" type="button">
-            <span>Pipeline</span><span class="cnt" id="cntPipeline">0</span>
+            <span>⚡ Pipeline</span><span class="cnt" id="cntPipeline">0</span>
           </button>
-          <button class="ftab" data-tab="all" type="button">
+          <button class="ftab" data-tab="ideas" type="button">
+            <span>💡 Ideeën</span><span class="cnt" id="cntIdeas">0</span>
+          </button>
+          <button class="ftab ftab-secondary" data-tab="all" type="button" title="Alle open tickets samen">
             <span>Alles</span><span class="cnt" id="cntAll">0</span>
           </button>
         </div>
@@ -102,6 +102,6 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="./app.js?v=12"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>

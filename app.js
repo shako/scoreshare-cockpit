@@ -449,6 +449,12 @@
       const tail = url.slice(clean.length);
       return `${pre}<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${tail}`;
     });
+    // Bare getscoreshare.com/... domains without https://
+    s = s.replace(/(^|[\s(])(getscoreshare\.com\/[^\s)<>"']*)/g, (m, pre, path) => {
+      const clean = path.replace(/[.,;:!?]+$/, "");
+      const tail = path.slice(clean.length);
+      return `${pre}<a href="https://${clean}" target="_blank" rel="noopener">${clean}</a>${tail}`;
+    });
     // Bold & italic
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
@@ -972,7 +978,10 @@
     try {
       const res = await fetch(rawUrl);
       if (!res.ok) throw new Error("gist fetch failed");
-      const html = await res.text();
+      let html = await res.text();
+      if (!/<base\b/i.test(html)) {
+        html = html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank" />');
+      }
       state.protoHtmlCache.set(rawUrl, html);
       iframeEl.srcdoc = html;
     } catch (_) {
