@@ -820,7 +820,11 @@
       }).join("");
       return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>Agents nu actief (${state.liveRuns.length})</span></div>${links}</div>`;
     }
-    return `<div class="live-strip"><div class="live-strip-head"><span class="dot off"></span><span>Rustig — op dit moment draait er geen agent</span></div><div style="color:var(--muted);font-size:12px;">Wachtrij-items hieronder zijn al gebouwd &amp; gekeurd.</div></div>`;
+    const activeCount = state.items.filter(isActiveAgent).length;
+    if (activeCount > 0) {
+      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot demo"></span><span>${activeCount} ticket${activeCount > 1 ? "s" : ""} klaar voor / bij agent</span></div><div style="color:var(--muted);font-size:12px;">Wacht op runner-start of klik op ↻ Vernieuw voor live status.</div></div>`;
+    }
+    return `<div class="live-strip"><div class="live-strip-head"><span class="dot off"></span><span>Rustig — op dit moment draait er geen agent</span></div><div style="color:var(--muted);font-size:12px;">Tickets hieronder zijn al gebouwd &amp; gekeurd.</div></div>`;
   }
 
   function renderSidebar() {
@@ -1224,7 +1228,10 @@
         await toggleLaterLabel(item, false);
         await setBoardState(item, "Bouwen", "Dev");
         const triggered = await triggerOrchestratorIfFootShare(item);
-        if (triggered) showToast(`#${item.number} → Bouwen · Dev (builder gestart!)`);
+        if (triggered) {
+          showToast(`#${item.number} → Bouwen · Dev (builder gestart!)`);
+          setTimeout(loadLiveRuns, 3000);
+        }
       }, `#${item.number} goedgekeurd → Bouwen · Dev`);
     }
 
@@ -1327,6 +1334,7 @@
   document.querySelectorAll(".ftab").forEach((b) => {
     b.onclick = () => {
       state.tab = b.dataset.tab;
+      if (state.tab === "pipeline" && state.mode === "live") loadLiveRuns();
       const list = filteredItems();
       if (window.innerWidth >= 900 && list.length && !list.some((i) => itemKey(i) === state.selectedKey)) {
         state.selectedKey = itemKey(list[0]);
