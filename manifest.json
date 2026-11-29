@@ -1,0 +1,17 @@
+{
+  "name": "ScoreShare Cockpit",
+  "short_name": "ScoreShare",
+  "description": "Persoonlijk actiebord voor ScoreShare GitHub Project 1 — prototypes, testen en goedkeuren met één klik.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0e131d",
+  "theme_color": "#0e131d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

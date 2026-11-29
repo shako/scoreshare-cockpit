@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1018" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ScoreShare Cockpit — Mijn Actiebord</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css?v=1" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" />
+        <div>
+          <div>ScoreShare Cockpit</div>
+          <div class="brand-sub"><span class="dot off" id="connDot"></span><span id="connLabel">Niet gekoppeld</span></div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btnRefresh" type="button" title="Vernieuw GitHub-bord">↻ Vernieuw</button>
+        <button class="icon-btn" id="btnTheme" type="button" title="Wissel licht/donker">☀/☾</button>
+        <button class="icon-btn" id="btnToken" type="button">🔑 GitHub</button>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <aside class="sidebar">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="ftab active" data-tab="mine" type="button">
+            <span>Acties</span><span class="cnt" id="cntMine">0</span>
+          </button>
+          <button class="ftab" data-tab="ideas" type="button">
+            <span>Ideeën</span><span class="cnt" id="cntIdeas">0</span>
+          </button>
+          <button class="ftab" data-tab="agents" type="button">
+            <span>Agents</span><span class="cnt" id="cntAgents">0</span>
+          </button>
+          <button class="ftab" data-tab="all" type="button">
+            <span>Alles</span><span class="cnt" id="cntAll">0</span>
+          </button>
+        </div>
+        <div class="search-row">
+          <input class="search-input" id="searchInput" type="search" placeholder="Zoek op #nummer, titel of repo…" />
+        </div>
+        <div class="card-list" id="cardList"></div>
+      </aside>
+
+      <main class="detail" id="detailPane">
+        <div class="detail-empty">
+          <div>
+            <h2 style="margin:0 0 6px;font-size:18px;color:var(--text);">Kies een ticket links</h2>
+            <p style="margin:0;font-size:13.5px;">Klik op een prototype of test-ticket om hem direct te bekijken, feedback te geven of goed te keuren.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Token Setup Modal -->
+  <div class="modal-backdrop" id="tokenModal" hidden>
+    <div class="modal" role="dialog" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">Koppel je GitHub-bord (1× per apparaat)</h2>
+      <p>Je token blijft <strong>uitsluitend lokaal in jouw eigen browser (<code>localStorage</code>)</strong> en praat rechtstreeks met <code>api.github.com</code> — nul server, nul Netlify-credits.</p>
+      <ol class="step-list">
+        <li><a href="https://github.com/settings/tokens/new?description=ScoreShare%20Cockpit&scopes=repo,project,workflow" target="_blank" rel="noopener">Open GitHub om 1-klik token aan te maken</a> (scopes <code>repo</code>, <code>project</code>, <code>workflow</code> staan al aangevinkt).</li>
+        <li>Klik onderaan op <strong>Generate token</strong> en kopieer het <code>ghp_…</code> token.</li>
+        <li>Plak het hieronder en klik op <strong>Koppelen</strong>.</li>
+      </ol>
+      <input id="tokenInput" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);">
+        <span>Owner: <strong>shako</strong> · Project: <strong>#1</strong> (FootShare, website &amp; Cloud Functions)</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-muted" id="btnDemoMode" type="button">Probeer eerst demo</button>
+        <button class="btn btn-muted" id="btnDisconnect" type="button" hidden>Ontkoppel</button>
+        <button class="btn btn-muted" id="btnCancelModal" type="button">Sluit</button>
+        <button class="btn btn-primary" id="btnSaveToken" type="button">Koppelen</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="./app.js?v=1"></script>
+</body>
+</html>
