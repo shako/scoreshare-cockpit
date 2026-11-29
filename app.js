@@ -778,9 +778,11 @@
       : item.status === "Testen" ? "pill-test"
       : item.status === "Bouwen" ? "pill-build"
       : item.status === "Review" ? "pill-qa"
+      : item.status === "Pre-release" ? "pill-mockup"
       : "pill-idea";
-    const wt = item.waiting && item.waiting !== "None" ? ` · ${item.waiting}` : "";
-    return `<span class="pill ${cls}">${escapeHtml(item.status + wt)}</span>`;
+    const displayStatus = item.status === "Pre-release" ? "Klaar voor release" : item.status;
+    const wt = (item.waiting && item.waiting !== "None" && item.status !== "Pre-release") ? ` · ${item.waiting}` : "";
+    return `<span class="pill ${cls}">${escapeHtml(displayStatus + wt)}</span>`;
   }
 
   function filteredItems() {
@@ -834,10 +836,10 @@
       const appTests = list.filter((i) => i.status === "Testen" && !webTests.includes(i));
       const pre = list.filter((i) => i.status === "Pre-release");
       const otherMine = list.filter((i) => !protos.includes(i) && !webTests.includes(i) && !appTests.includes(i) && !pre.includes(i));
-      if (protos.length) groups.push(["mine:proto", "🎨 Prototype keuren", "accent-proto", protos]);
-      if (webTests.length) groups.push(["mine:web", "🌐 Website / preview testen", "accent-web", webTests]);
-      if (appTests.length) groups.push(["mine:app", "📱 TestFlight DEV testen", "accent-test", appTests]);
-      if (pre.length) groups.push(["mine:pre", "🚀 Klaar voor release", "accent-green", pre]);
+      if (protos.length) groups.push(["mine:proto", "🎨 Prototype kiezen", "accent-proto", protos]);
+      if (webTests.length) groups.push(["mine:web", "🌐 Testen: Website (DEV)", "accent-web", webTests]);
+      if (appTests.length) groups.push(["mine:app", "📱 Testen: App (TestFlight DEV)", "accent-test", appTests]);
+      if (pre.length) groups.push(["mine:pre", "🚀 Klaar voor live release", "accent-green", pre]);
       if (otherMine.length) groups.push(["mine:other", "⚠️ Actie nodig", "accent-test", otherMine]);
     } else if (state.tab === "ideas") {
       const active = list.filter((i) => !isLater(i));
@@ -869,7 +871,9 @@
             const sel = state.selectedKey === key ? "selected" : "";
             const laterCls = isLater(it) ? "is-later" : "";
             const hasMockup = Boolean(extractMockupUrl(it, state.commentsCache.get(key) || []));
-            const hasPreview = extractPreviewLinks(it, state.commentsCache.get(key) || []).length > 0;
+            const previewUrls = extractPreviewLinks(it, state.commentsCache.get(key) || []);
+            const hasPreview = previewUrls.length > 0;
+            const isFollowDev = previewUrls.some((u) => u.includes("/follow-dev"));
             const buildNum = extractBuildNumber(it);
             const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
             return `
@@ -883,7 +887,7 @@
                   ${isQueuedDevWave(it) ? queueBadge : statusPill(it)}
                   ${it.repoShort !== "FootShare" ? `<span class="pill pill-repo">${escapeHtml(it.repoShort)}</span>` : ""}
                   ${(hasMockup && (it.status === "Prototype" || it.status === "Idee")) ? `<span class="pill pill-mockup">Interactief</span>` : ""}
-                  ${(hasPreview && it.status === "Testen") ? `<span class="pill pill-mockup">Live Preview</span>` : ""}
+                  ${(hasPreview && it.status === "Testen") ? `<span class="pill pill-mockup">${isFollowDev ? "Follow DEV" : "Website DEV"}</span>` : ""}
                   ${buildNum ? `<span class="pill pill-repo">TF #${escapeHtml(buildNum)}</span>` : ""}
                   ${isLater(it) ? `<span class="pill pill-later">#later</span>` : ""}
                 </div>
@@ -980,10 +984,18 @@
         ${!activeMockup ? `<button class="btn btn-muted" id="actLater" type="button">⏸ Parkeer (#later)</button>` : ""}`;
     } else if (item.status === "Testen" && item.waiting === "Human") {
       bannerCls = "test";
-      const targetHint = buildNum ? `TestFlight DEV #${buildNum}` : (previewLinks.length ? "de live preview" : "DEV TestFlight / preview");
-      bannerText = `<strong>Jouw actie:</strong> test op <strong>${escapeHtml(targetHint)}</strong>. Werkt alles? Zet door naar Pre-release.`;
+      const isWebDev = item.repoShort !== "FootShare" || previewLinks.length > 0;
+      const isFollowDev = previewLinks.some((u) => u.includes("/follow-dev"));
+      const targetHint = buildNum
+        ? `TestFlight DEV #${buildNum}`
+        : (isFollowDev ? "Follow DEV (getscoreshare.com/follow-dev)" : (isWebDev ? "Website DEV-preview" : "TestFlight DEV"));
+      const approveLabel = isWebDev ? "✓ Goedkeuren — mag live op website" : "✓ Goedkeuren — mag in volgende release";
+      const approveDesc = isWebDev
+        ? "Werkt alles? Dan zetten we het klaar om live op de website te zetten."
+        : "Werkt alles? Dan zetten we het klaar voor de volgende App Store / Play Store release.";
+      bannerText = `<strong>Jouw actie:</strong> test op <strong>${escapeHtml(targetHint)}</strong>. ${approveDesc}`;
       actionHtml = `
-        <button class="btn btn-approve" id="actApprovePre" type="button">✓ Goedkeuren → Pre-release</button>
+        <button class="btn btn-approve" id="actApprovePre" type="button">${approveLabel}</button>
         <button class="btn btn-warn" id="actBackBuild" type="button">↩ Aanpassing nodig</button>
         <button class="btn" id="actBackProto" type="button">🎨 Nieuw prototype</button>`;
     } else if (item.status === "Idee" || item.status === "Geparkeerd") {
@@ -999,7 +1011,7 @@
           : `<button class="btn btn-muted" id="actLater" type="button">⏸ Parkeer (#later)</button>`}`;
     } else if (item.status === "Pre-release") {
       bannerCls = "test";
-      bannerText = "<strong>Klaar voor release.</strong> Gebruik het reactieveld onderaan voor release-opmerkingen.";
+      bannerText = "<strong>Goedgekeurd &amp; klaar voor live release.</strong> Gaat mee zodra we de volgende release (website of App Store) live zetten.";
     } else if (isQueuedDevWave(item)) {
       bannerCls = "agent";
       bannerText = "<strong>Wacht op volgende DEV-golf</strong> (geen agent actief) — al gebouwd &amp; QA-goedgekeurd; schuift automatisch mee zodra je huidige DEV-batch vrijkomt.";
@@ -1009,7 +1021,10 @@
     }
 
     const compactLinks = [
-      ...previewLinks.map((u, idx) => `<a class="meta-link primary" href="${escapeHtml(u)}" target="_blank" rel="noopener">Live Preview${previewLinks.length > 1 ? ` ${idx + 1}` : ""} ↗</a>`),
+      ...previewLinks.map((u, idx) => {
+        const lbl = u.includes("/follow-dev") ? "Open Follow DEV" : "Open Website DEV";
+        return `<a class="meta-link primary" href="${escapeHtml(u)}" target="_blank" rel="noopener">${lbl}${previewLinks.length > 1 ? ` ${idx + 1}` : ""} ↗</a>`;
+      }),
       prUrl ? `<a class="meta-link" href="${escapeHtml(prUrl)}" target="_blank" rel="noopener">PR ↗</a>` : "",
       `<a class="meta-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">GitHub #${item.number} ↗</a>`
     ].filter(Boolean).join("");
