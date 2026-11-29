@@ -910,10 +910,13 @@
 
     if (item.status === "Prototype" && item.waiting === "Human") {
       bannerCls = "proto";
-      bannerText = "<strong>Jouw actie:</strong> bekijk het nieuwste prototype. Akkoord = direct bouwen; anders stuur je feedback terug.";
+      bannerText = activeMockup
+        ? "<strong>Jouw actie:</strong> bekijk het nieuwste prototype. Akkoord = direct bouwen; anders stuur je feedback terug."
+        : "<strong>Jouw actie:</strong> dit ticket heeft geen visueel prototype — bekijk de samenvatting of laatste reactie hieronder en kies je vervolgstap.";
       actionHtml = `
         <button class="btn btn-approve" id="actApproveBuild" type="button">✓ Goedkeuren &amp; bouwen</button>
-        <button class="btn btn-warn" id="actFeedbackDesign" type="button">↩ Feedback → Design</button>`;
+        <button class="btn btn-warn" id="actFeedbackDesign" type="button">↩ Feedback → Design</button>
+        ${!activeMockup ? `<button class="btn btn-muted" id="actLater" type="button">⏸ Parkeer (#later)</button>` : ""}`;
     } else if (item.status === "Testen" && item.waiting === "Human") {
       bannerCls = "test";
       const targetHint = buildNum ? `TestFlight DEV #${buildNum}` : (previewLinks.length ? "de live preview" : "DEV TestFlight / preview");
