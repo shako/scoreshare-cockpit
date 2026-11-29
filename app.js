@@ -5,6 +5,7 @@
   const PROJECT_NUMBER = 1;
   const TOKEN_KEY = "scoreshare_cockpit_gh_token";
   const THEME_KEY = "scoreshare_cockpit_theme";
+  const COLLAPSED_KEY = "scoreshare_cockpit_collapsed_groups";
 
   const SNAPSHOT_QUERY = `
     query($owner: String!, $number: Int!, $endCursor: String) {
@@ -165,6 +166,7 @@
     protoHtmlCache: new Map(),
     imageBlobCache: new Map(),
     signedAttachments: new Map(),
+    collapsedGroups: new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) || "[]")),
     lightbox: { urls: [], index: 0 },
     busy: false
   };
@@ -832,55 +834,73 @@
       const appTests = list.filter((i) => i.status === "Testen" && !webTests.includes(i));
       const pre = list.filter((i) => i.status === "Pre-release");
       const otherMine = list.filter((i) => !protos.includes(i) && !webTests.includes(i) && !appTests.includes(i) && !pre.includes(i));
-      if (protos.length) groups.push(["🎨 Prototype keuren", protos]);
-      if (webTests.length) groups.push(["🌐 Website / preview testen", webTests]);
-      if (appTests.length) groups.push(["📱 TestFlight DEV testen", appTests]);
-      if (pre.length) groups.push(["🚀 Klaar voor release", pre]);
-      if (otherMine.length) groups.push(["⚠️ Actie nodig", otherMine]);
+      if (protos.length) groups.push(["mine:proto", "🎨 Prototype keuren", "accent-proto", protos]);
+      if (webTests.length) groups.push(["mine:web", "🌐 Website / preview testen", "accent-web", webTests]);
+      if (appTests.length) groups.push(["mine:app", "📱 TestFlight DEV testen", "accent-test", appTests]);
+      if (pre.length) groups.push(["mine:pre", "🚀 Klaar voor release", "accent-green", pre]);
+      if (otherMine.length) groups.push(["mine:other", "⚠️ Actie nodig", "accent-test", otherMine]);
     } else if (state.tab === "ideas") {
       const active = list.filter((i) => !isLater(i));
       const later = list.filter((i) => isLater(i));
-      if (active.length) groups.push(["💡 Nieuwe ideeën", active]);
-      if (later.length) groups.push(["⏸ Geparkeerd (#later)", later]);
+      if (active.length) groups.push(["ideas:new", "💡 Nieuwe ideeën", "accent-web", active]);
+      if (later.length) groups.push(["ideas:later", "⏸ Geparkeerd (#later)", "accent-muted", later]);
     } else if (state.tab === "pipeline") {
       const running = list.filter(isActiveAgent);
       const queued = list.filter(isQueuedDevWave);
       const rest = list.filter((i) => !running.includes(i) && !queued.includes(i));
-      if (running.length) groups.push(["⚡ Actief bij agents", running]);
-      if (queued.length) groups.push(["⏳ Wacht op volgende DEV-golf", queued]);
-      if (rest.length) groups.push(["⛔ Overig in pipeline", rest]);
+      if (running.length) groups.push(["pipe:active", "⚡ Actief bij agents", "accent-web", running]);
+      if (queued.length) groups.push(["pipe:queue", "⏳ Wacht op volgende DEV-golf", "accent-muted", queued]);
+      if (rest.length) groups.push(["pipe:other", "⛔ Overig in pipeline", "accent-test", rest]);
     } else {
-      groups.push(["Alle open tickets", list]);
+      groups.push(["all:open", "Alle open tickets", "accent-web", list]);
     }
 
-    container.innerHTML = liveHtml + groups.map(([label, items]) => `
-      <div class="group-label"><span>${escapeHtml(label)}</span><span>${items.length}</span></div>
-      ${items.map((it) => {
-        const key = itemKey(it);
-        const sel = state.selectedKey === key ? "selected" : "";
-        const laterCls = isLater(it) ? "is-later" : "";
-        const hasMockup = Boolean(extractMockupUrl(it, state.commentsCache.get(key) || []));
-        const hasPreview = extractPreviewLinks(it, state.commentsCache.get(key) || []).length > 0;
-        const buildNum = extractBuildNumber(it);
-        const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
-        return `
-          <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
-            <div class="card-meta">
-              <span><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong></span>
-              <span>${escapeHtml(it.updatedAt ? it.updatedAt.slice(0, 10) : "")}</span>
-            </div>
-            <div class="card-title">${escapeHtml(it.title)}</div>
-            <div class="pill-row">
-              ${isQueuedDevWave(it) ? queueBadge : statusPill(it)}
-              ${it.repoShort !== "FootShare" ? `<span class="pill pill-repo">${escapeHtml(it.repoShort)}</span>` : ""}
-              ${(hasMockup && (it.status === "Prototype" || it.status === "Idee")) ? `<span class="pill pill-mockup">Prototype</span>` : ""}
-              ${(hasPreview && it.status === "Testen") ? `<span class="pill pill-mockup">Live Preview</span>` : ""}
-              ${buildNum ? `<span class="pill pill-repo">TF #${escapeHtml(buildNum)}</span>` : ""}
-              ${isLater(it) ? `<span class="pill pill-later">#later</span>` : ""}
-            </div>
-          </button>`;
-      }).join("")}
-    `).join("");
+    const searchActive = Boolean(state.search.trim());
+    container.innerHTML = liveHtml + groups.map(([gid, label, accentCls, items]) => {
+      const collapsed = !searchActive && state.collapsedGroups.has(gid);
+      return `
+        <button class="group-header ${accentCls} ${collapsed ? "collapsed" : ""}" data-gid="${escapeHtml(gid)}" type="button" aria-expanded="${!collapsed}">
+          <span class="group-header-left"><span class="group-chev">▾</span><span>${escapeHtml(label)}</span></span>
+          <span class="group-cnt">${items.length}</span>
+        </button>
+        <div class="group-items" ${collapsed ? "hidden" : ""}>
+          ${items.map((it) => {
+            const key = itemKey(it);
+            const sel = state.selectedKey === key ? "selected" : "";
+            const laterCls = isLater(it) ? "is-later" : "";
+            const hasMockup = Boolean(extractMockupUrl(it, state.commentsCache.get(key) || []));
+            const hasPreview = extractPreviewLinks(it, state.commentsCache.get(key) || []).length > 0;
+            const buildNum = extractBuildNumber(it);
+            const queueBadge = isQueuedDevWave(it) ? `<span class="pill pill-repo">Wachtrij DEV</span>` : "";
+            return `
+              <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
+                <div class="card-meta">
+                  <span><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong></span>
+                  <span>${escapeHtml(it.updatedAt ? it.updatedAt.slice(0, 10) : "")}</span>
+                </div>
+                <div class="card-title">${escapeHtml(it.title)}</div>
+                <div class="pill-row">
+                  ${isQueuedDevWave(it) ? queueBadge : statusPill(it)}
+                  ${it.repoShort !== "FootShare" ? `<span class="pill pill-repo">${escapeHtml(it.repoShort)}</span>` : ""}
+                  ${(hasMockup && (it.status === "Prototype" || it.status === "Idee")) ? `<span class="pill pill-mockup">Interactief</span>` : ""}
+                  ${(hasPreview && it.status === "Testen") ? `<span class="pill pill-mockup">Live Preview</span>` : ""}
+                  ${buildNum ? `<span class="pill pill-repo">TF #${escapeHtml(buildNum)}</span>` : ""}
+                  ${isLater(it) ? `<span class="pill pill-later">#later</span>` : ""}
+                </div>
+              </button>`;
+          }).join("")}
+        </div>`;
+    }).join("");
+
+    container.querySelectorAll(".group-header").forEach((btn) => {
+      btn.onclick = () => {
+        const gid = btn.dataset.gid;
+        if (state.collapsedGroups.has(gid)) state.collapsedGroups.delete(gid);
+        else state.collapsedGroups.add(gid);
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...state.collapsedGroups]));
+        renderSidebar();
+      };
+    });
 
     container.querySelectorAll(".ticket-card").forEach((btn) => {
       btn.onclick = () => selectItem(btn.dataset.key);

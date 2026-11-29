@@ -233,16 +233,62 @@ a:hover { text-decoration: underline; }
   gap: 8px;
 }
 
-.group-label {
-  font-size: 11px;
+.group-header {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-3);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-top: 6px;
+  font-size: 12px;
   font-weight: 800;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  padding: 6px 4px 2px;
+  cursor: pointer;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
+.group-header:first-child { margin-top: 0; }
+.group-header:hover { border-color: var(--border-strong); border-left-color: var(--accent); }
+.group-header.accent-proto { border-left-color: var(--purple); }
+.group-header.accent-web { border-left-color: var(--accent); }
+.group-header.accent-test { border-left-color: var(--amber); }
+.group-header.accent-green { border-left-color: var(--green); }
+.group-header.accent-muted { border-left-color: var(--grey); }
+.group-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.group-chev {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--muted);
+  transition: transform 0.16s ease;
+}
+.group-header.collapsed .group-chev { transform: rotate(-90deg); }
+.group-cnt {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.group-items[hidden] { display: none; }
 
 .ticket-card {
   border: 1px solid var(--border);
