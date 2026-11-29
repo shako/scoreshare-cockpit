@@ -6,7 +6,16 @@
   const TOKEN_KEY = "scoreshare_cockpit_gh_token";
   const THEME_KEY = "scoreshare_cockpit_theme";
   const COLLAPSED_KEY = "scoreshare_cockpit_collapsed_groups";
-  const SORT_KEY = "scoreshare_cockpit_sort";
+  const SORT_KEY = "scoreshare_cockpit_sort_by_tab";
+  const DEFAULT_SORTS = { mine: "updated", ideas: "created", pipeline: "updated", all: "updated" };
+  function loadSortMap() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SORT_KEY) || "{}");
+      return { ...DEFAULT_SORTS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+    } catch (_) {
+      return { ...DEFAULT_SORTS };
+    }
+  }
 
   const SNAPSHOT_QUERY = `
     query($owner: String!, $number: Int!, $endCursor: String) {
@@ -161,7 +170,7 @@
     liveRuns: [],
     tab: "mine",
     search: "",
-    sortBy: localStorage.getItem(SORT_KEY) || "updated",
+    sortByTab: loadSortMap(),
     selectedKey: null,
     detailSubtab: "auto", // "proto" | "overview" | "comments"
     selectedProtoIdx: -1, // -1 = always latest version
@@ -813,9 +822,10 @@
       return true;
     });
     const ts = (iso) => (iso ? new Date(iso).getTime() : 0);
+    const activeSort = state.sortByTab[state.tab] || "updated";
     return list.sort((a, b) => {
-      if (state.sortBy === "created") return ts(b.createdAt || b.updatedAt) - ts(a.createdAt || a.updatedAt);
-      if (state.sortBy === "number") return (b.number || 0) - (a.number || 0);
+      if (activeSort === "created") return ts(b.createdAt || b.updatedAt) - ts(a.createdAt || a.updatedAt);
+      if (activeSort === "number") return (b.number || 0) - (a.number || 0);
       return ts(b.updatedAt) - ts(a.updatedAt);
     });
   }
@@ -907,7 +917,7 @@
               <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
                 <div class="card-meta">
                   <span><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong></span>
-                  <span>${escapeHtml((state.sortBy === "created" ? (it.createdAt || it.updatedAt) : it.updatedAt || "").slice(0, 10))}</span>
+                  <span>${escapeHtml(((state.sortByTab[state.tab] === "created") ? (it.createdAt || it.updatedAt) : it.updatedAt || "").slice(0, 10))}</span>
                 </div>
                 <div class="card-title">${escapeHtml(it.title)}</div>
                 <div class="pill-row">
@@ -1342,6 +1352,7 @@
   document.querySelectorAll(".ftab").forEach((b) => {
     b.onclick = () => {
       state.tab = b.dataset.tab;
+      $("sortSelect").value = state.sortByTab[state.tab] || "updated";
       if (state.tab === "pipeline" && state.mode === "live") loadLiveRuns();
       const list = filteredItems();
       if (window.innerWidth >= 900 && list.length && !list.some((i) => itemKey(i) === state.selectedKey)) {
@@ -1375,10 +1386,10 @@
     if (e.key === "ArrowRight") $("lbNext").click();
   });
   $("searchInput").oninput = (e) => { state.search = e.target.value; renderSidebar(); };
-  $("sortSelect").value = state.sortBy;
+  $("sortSelect").value = state.sortByTab[state.tab] || "updated";
   $("sortSelect").onchange = (e) => {
-    state.sortBy = e.target.value;
-    localStorage.setItem(SORT_KEY, state.sortBy);
+    state.sortByTab[state.tab] = e.target.value;
+    localStorage.setItem(SORT_KEY, JSON.stringify(state.sortByTab));
     renderSidebar();
   };
   $("btnRefresh").onclick = loadBoard;
