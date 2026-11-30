@@ -531,11 +531,17 @@ a:hover { text-decoration: underline; }
 .detail-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 16px 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.detail-body > .info-card,
+.detail-body > .comment-item {
+  flex-shrink: 0;
 }
 
 /* Prototype iframe stage */
@@ -617,7 +623,7 @@ a:hover { text-decoration: underline; }
   font-size: 13.5px;
   line-height: 1.6;
   min-width: 0;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 .info-card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
 
@@ -964,10 +970,20 @@ a:hover { text-decoration: underline; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .workspace.mobile-detail .sidebar { display: none; }
   .workspace:not(.mobile-detail) .detail { display: none; }
+  .detail {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
   .btn.mobile-back { display: inline-flex; }
-  .detail-header { padding: 12px 14px; gap: 8px; }
+  .detail-header { padding: 12px 14px; gap: 8px; flex-shrink: 0; }
   .detail-title { font-size: 16.5px; }
-  .detail-body { padding: 12px 14px 20px; }
+  .detail-body {
+    padding: 12px 14px 20px;
+    flex: 1 0 auto;
+    overflow-y: visible;
+    min-height: auto;
+  }
   .detail-tabs { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
   .dtab { white-space: nowrap; }
   .action-banner { padding: 10px 12px; gap: 8px; }
@@ -975,7 +991,12 @@ a:hover { text-decoration: underline; }
   .action-buttons .btn { flex: 1 1 auto; justify-content: center; min-height: 42px; }
   .shots-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .shot-img-wrap { height: 290px; }
-  .composer { padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .composer {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
   .proto-stage, .proto-frame { min-height: 440px; }
   .summary-row { grid-template-columns: 1fr; gap: 2px; }
   .lightbox-backdrop { padding: 16px; }
