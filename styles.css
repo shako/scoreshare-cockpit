@@ -390,6 +390,91 @@ a:hover { text-decoration: underline; }
 :root[data-theme="light"] .pill-type-feature { color: #6d28d9; }
 .pill-type-task { background: rgba(148, 163, 184, 0.20); color: #cbd5e1; }
 :root[data-theme="light"] .pill-type-task { background: rgba(100, 116, 139, 0.14); color: #334155; }
+.screen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.screen-chip:hover, .screen-chip:focus-visible, .screen-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  outline: none;
+}
+.screen-chip .chip-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.screen-popover {
+  position: fixed;
+  z-index: 260;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.screen-popover[hidden] { display: none; }
+.sp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sp-title { font-size: 13.5px; font-weight: 800; color: var(--text); }
+.sp-file { font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sp-close {
+  border: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.sp-paths {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  display: grid;
+  gap: 4px;
+}
+.sp-img-wrap {
+  width: 100%;
+  height: 240px;
+  border-radius: 10px;
+  background: #090d14;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: zoom-in;
+}
+.sp-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 .card-meta-left {
   display: inline-flex;
   align-items: center;

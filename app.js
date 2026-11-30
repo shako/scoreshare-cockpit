@@ -700,6 +700,253 @@
     if (state.tab === "pipeline") renderSidebar();
   }
 
+  const PR_SHOT_BASE = "https://raw.githubusercontent.com/shako/FootShare/pr-screenshots/";
+  const SCREEN_CATALOG = {
+    GameView: {
+      icon: "⚽", label: "Wedstrijdscherm",
+      paths: ["Wedstrijden → tik op een live of opgeslagen wedstrijd", "Nieuwe wedstrijd → Start wedstrijd"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    ScoreView: {
+      icon: "⚽", label: "Scorebord & Pauze/Afgelopen",
+      paths: ["Wedstrijdscherm → tabblad 'Score' (live, pauze en afgelopen)"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    GameStatHighlightCell: {
+      icon: "🏅", label: "Goal- & kaart-chips",
+      paths: ["Wedstrijdscherm (Pauze of Afgelopen) → lijst met goal-chips onder elke ploeg"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    ClockButtonView: {
+      icon: "⏱", label: "Klokpil & Klokmenu",
+      paths: ["Wedstrijdscherm → tik bovenaan op de klokpil (periode & tijd)"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    ClockActionsView: {
+      icon: "⏱", label: "Klokacties (Start / Pauze / Einde)",
+      paths: ["Wedstrijdscherm → tik bovenaan op de klokpil"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    HighlightsView: {
+      icon: "📋", label: "Hoogtepunten",
+      paths: ["Sheet: Wedstrijdscherm → tik op het scorevak (of lijst-icoon)", "Gepusht: Afgelopen wedstrijd / detail → Hoogtepunten"],
+      preview: PR_SHOT_BASE + "verification/ios-443-350/actual/unassigned_highlights_no_empty_summary.png"
+    },
+    HighlightView: {
+      icon: "⚽", label: "Doelpunt- / Kaartdetail",
+      paths: ["Live: Wedstrijdscherm → tik op +1 doelpunt of gele kaart", "Achteraf: Hoogtepunten → tik op een doelpunt of kaart"],
+      preview: PR_SHOT_BASE + "verification/ios-443-350/actual/unassigned_highlights_no_empty_summary.png"
+    },
+    GoalTimePickerSheet: {
+      icon: "⏱", label: "Doelpunt-minuut kiezen",
+      paths: ["Hoogtepunten → ••• → Bewerken → + Goal toevoegen", "Hoogtepunten → tik op een doelpunt → tik op het tijdstip"],
+      preview: PR_SHOT_BASE + "verification/ios-443-350/actual/unassigned_highlights_no_empty_summary.png"
+    },
+    GoalCelebrationView: {
+      icon: "🎉", label: "Doelpunt-animatie",
+      paths: ["Wedstrijdscherm → tik op +1 doelpunt (onderkant van Doelpuntdetail-sheet)"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    TeamEditView: {
+      icon: "🛡️", label: "Team bewerken",
+      paths: ["Gepusht: Wedstrijden → ••• → Mijn teams → tik op een team", "Sheet: Nieuwe wedstrijd → Team kiezen → Nieuw team / Bewerken"],
+      preview: null
+    },
+    PlayerEditView: {
+      icon: "👤", label: "Speler bewerken",
+      paths: ["Gepusht: Wedstrijden → ••• → Mijn teams → kies team → Spelers → tik op speler"],
+      preview: null
+    },
+    TeamSelectionView: {
+      icon: "🔍", label: "Team kiezen",
+      paths: ["Nieuwe wedstrijd → tik op Thuisploeg of Uitploeg"],
+      preview: null
+    },
+    PrepTeamAreaView: {
+      icon: "👕", label: "Thuis/Uit teamkaart",
+      paths: ["Nieuwe wedstrijd → stap 'Wie speelt er?' (team kiezen & Teams wisselen)"],
+      preview: null
+    },
+    GameCreationScreen: {
+      icon: "➕", label: "Nieuwe wedstrijd",
+      paths: ["Wedstrijden → knop '+ Nieuwe wedstrijd' onderaan"],
+      preview: null
+    },
+    GamesView: {
+      icon: "📅", label: "Wedstrijdenoverzicht",
+      paths: ["Startscherm → Scorekeeper (hoofdlijst met aankomende & gespeelde wedstrijden)"],
+      preview: PR_SHOT_BASE + "verification/ios-444-351/actual/history_ready_stable.png"
+    },
+    GamesUpcomingCarousel: {
+      icon: "🎠", label: "Aankomende carrousel",
+      paths: ["Wedstrijdenoverzicht → horizontale kaart-carrousel bovenaan bij gekoppelde kalenders"],
+      preview: PR_SHOT_BASE + "verification/ios-444-351/actual/history_ready_stable.png"
+    },
+    CalendarFixtureDetailView: {
+      icon: "🗓️", label: "Kalenderwedstrijd detail",
+      paths: ["Wedstrijdenoverzicht → tik op een geplande kalenderwedstrijd"],
+      preview: PR_SHOT_BASE + "verification/ios-442-349/actual/calendar_details_result_action_choice.png"
+    },
+    CalendarFixtureRow: {
+      icon: "🗓️", label: "Kalenderwedstrijd-rij",
+      paths: ["Wedstrijdenoverzicht → Aankomend → lijst met kalenderwedstrijden"],
+      preview: PR_SHOT_BASE + "verification/ios-442-349/actual/calendar_details_result_action_choice.png"
+    },
+    PreviousMeetingsView: {
+      icon: "🤝", label: "Vorige ontmoetingen",
+      paths: ["Wedstrijdscherm → ••• → Alle wedstrijden / Vorige ontmoetingen", "Kalenderdetail → Vorige ontmoetingen"],
+      preview: PR_SHOT_BASE + "verification/ios-441-348/actual/two_meetings_fit_medium.png"
+    },
+    TeamDepartureView: {
+      icon: "🚗", label: "Vertrekplanning (per team)",
+      paths: ["Mijn teams → kies team → Vertrekplanning"],
+      preview: PR_SHOT_BASE + "issue-583/d493c29/screenshot-1.png"
+    },
+    DepartureSettingsView: {
+      icon: "🚗", label: "Vertrekplanning (algemeen)",
+      paths: ["Instellingen → Vertrekplanning"],
+      preview: PR_SHOT_BASE + "issue-583/d493c29/screenshot-1.png"
+    },
+    SettingsView: {
+      icon: "⚙️", label: "Instellingen",
+      paths: ["Startscherm → tandwiel rechtsboven"],
+      preview: PR_SHOT_BASE + "issue-583/d493c29/screenshot-1.png"
+    },
+    BackgroundChoiceView: {
+      icon: "🖼️", label: "Achtergrondkiezer",
+      paths: ["Instellingen → Achtergrond", "Wedstrijdscherm → ••• → Voorkeuren → Achtergrond"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-11.png"
+    },
+    ShareStatsButtonView: {
+      icon: "📤", label: "Deelkaart & Status delen",
+      paths: ["Wedstrijdscherm → deel-icoon rechtsboven (tijdens of na wedstrijd)"],
+      preview: PR_SHOT_BASE + "issue-591/c98087f/screenshot-1.png"
+    },
+    ShareLiveGameView: {
+      icon: "📡", label: "Live delen",
+      paths: ["Wedstrijdscherm → uitzend-/antenne-icoon rechtsboven"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    RevenueCatPaywallView: {
+      icon: "⭐", label: "Pro Paywall",
+      paths: ["Instellingen → Upgrade", "Elke Pro-functie zonder actief abonnement (altijd volledig scherm)"],
+      preview: PR_SHOT_BASE + "issue-583/d493c29/screenshot-2.png"
+    },
+    PlayerFollowUpView: {
+      icon: "⏱", label: "Speeltijd bijhouden (Track)",
+      paths: ["Wedstrijdscherm → tabblad 'Track' onderaan"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    },
+    HistoryStatisticsView: {
+      icon: "📊", label: "Teamstatistieken",
+      paths: ["Wedstrijdenoverzicht → staafdiagram-icoon bovenaan"],
+      preview: PR_SHOT_BASE + "verification/ios-441-348/actual/statistics_dutch_normal_text_content_audit.png"
+    },
+    TeamStatisticsScreen: {
+      icon: "📊", label: "Teamstatistieken (Android)",
+      paths: ["Android: Matches → staafdiagram-icoon bovenaan"],
+      preview: PR_SHOT_BASE + "verification/ios-441-348/actual/statistics_dutch_normal_text_content_audit.png"
+    },
+    HostMatchScreen: {
+      icon: "⚽", label: "Wedstrijdscherm (Android)",
+      paths: ["Android: Matches → tik op een wedstrijd of + New match"],
+      preview: PR_SHOT_BASE + "issue-546/93b1f2f/screenshot-1.png"
+    }
+  };
+
+  function screenMeta(rawName) {
+    const clean = String(rawName || "").replace(/`/g, "").replace(/\.(swift|kt|html)$/i, "").trim();
+    const hit = SCREEN_CATALOG[clean];
+    if (hit) return { key: clean, ...hit };
+    const readable = clean.replace(/([a-z])([A-Z])/g, "$1 $2");
+    return {
+      key: clean,
+      icon: "📱",
+      label: readable || clean,
+      paths: [`Bestand: ${clean} (open de PR-link bovenaan voor exacte codecontext)`],
+      preview: null
+    };
+  }
+
+  function extractScreensFromText(val) {
+    const raw = String(val || "");
+    if (!raw || /^n\.v\.t\.?$/i.test(raw.trim())) return [];
+    const tokens = raw.split(/[,·•;|\n]+/).map((s) => s.replace(/`/g, "").trim()).filter(Boolean);
+    const out = [];
+    const seen = new Set();
+    for (const tok of tokens) {
+      const m = tok.match(/\b([A-Z][A-Za-z0-9]+(?:View|Screen|Sheet|Cell|Row|Carousel|Modal|Dialog|Popover|Picker|Paywall))\b/);
+      const name = m ? m[1] : tok.replace(/\s*\([^)]*\)\s*/g, "").trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        out.push(name);
+      }
+    }
+    return out;
+  }
+
+  let screenPopTimer = null;
+  let screenPopPinned = false;
+
+  function hideScreenPopover(force = false) {
+    if (screenPopPinned && !force) return;
+    screenPopPinned = false;
+    const pop = $("screenPopover");
+    if (pop) pop.hidden = true;
+    document.querySelectorAll(".screen-chip.active").forEach((c) => c.classList.remove("active"));
+  }
+
+  function showScreenPopover(chip, screenName, prScreenshots, pin = false) {
+    clearTimeout(screenPopTimer);
+    const pop = $("screenPopover");
+    if (!pop) return;
+    screenPopPinned = pin;
+    document.querySelectorAll(".screen-chip.active").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+
+    const meta = screenMeta(screenName);
+    const previewUrl = meta.preview || (prScreenshots && prScreenshots[0]) || null;
+    pop.innerHTML = `
+      <div class="sp-head">
+        <div>
+          <div class="sp-title">${meta.icon} ${escapeHtml(meta.label)}</div>
+          <div class="sp-file">${escapeHtml(meta.key)}</div>
+        </div>
+        <button class="sp-close" id="spCloseBtn" type="button" aria-label="Sluit">✕</button>
+      </div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);">📍 Waar je dit scherm vindt</div>
+      <ul class="sp-paths">${meta.paths.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+      ${previewUrl ? `
+        <div class="sp-img-wrap" id="spImgWrap" title="Klik om groot te zien">
+          <div class="shot-status">Preview laden…</div>
+          <img data-auth-src="${escapeHtml(previewUrl)}" alt="${escapeHtml(meta.label)}" />
+        </div>` : ""}`;
+    pop.hidden = false;
+
+    const closeBtn = $("spCloseBtn");
+    if (closeBtn) closeBtn.onclick = () => hideScreenPopover(true);
+    const imgWrap = $("spImgWrap");
+    if (imgWrap && previewUrl) {
+      imgWrap.onclick = () => {
+        hideScreenPopover(true);
+        openLightbox([previewUrl], 0);
+      };
+      hydrateAuthImages(pop);
+    }
+
+    // Position cleanly within viewport
+    const r = chip.getBoundingClientRect();
+    const pw = pop.offsetWidth || 320;
+    const ph = pop.offsetHeight || 280;
+    let left = Math.min(Math.max(12, r.left), window.innerWidth - pw - 12);
+    let top = r.bottom + 8;
+    if (top + ph > window.innerHeight - 12) {
+      top = Math.max(12, r.top - ph - 8);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
   async function loadPrScreens(item) {
     const key = itemKey(item);
     if (state.mode === "demo" || !state.token || state.prScreensCache.has(key)) return;
@@ -1186,8 +1433,8 @@
       bannerText = `<strong>Jouw actie:</strong> test op <strong>${escapeHtml(targetHint)}</strong>. ${approveDesc}`;
       actionHtml = `
         <button class="btn btn-approve" id="actApprovePre" type="button">${approveLabel}</button>
-        <button class="btn btn-warn" id="actBackBuild" type="button">↩ Aanpassing nodig</button>
-        <button class="btn" id="actBackProto" type="button">🎨 Nieuw prototype</button>`;
+        <button class="btn btn-warn" id="actBackBuild" type="button" title="Stuur terug naar dev-agent voor een code-fix">↩ Code-aanpassing</button>
+        <button class="btn" id="actBackProto" type="button" title="Stuur terug naar Design voor een nieuw of aangepast prototype">🎨 Prototype-aanpassing</button>`;
     } else if (item.status === "Idee" || item.status === "Geparkeerd") {
       bannerCls = "proto";
       bannerText = isLater(item)
@@ -1268,16 +1515,27 @@
 
       const { summaryRows, restBody } = parseOverviewBlock(item.body);
       const prScreens = state.prScreensCache.get(key) || [];
-      const hasScreensRow = summaryRows.some((r) => /aangepaste schermen|waar testen/i.test(r.key));
-      const screenRowHtml = (!hasScreensRow && prScreens.length) ? `
+      const overviewScreensRow = summaryRows.find((r) => /aangepaste schermen|waar testen/i.test(r.key));
+      const overviewScreens = overviewScreensRow ? extractScreensFromText(overviewScreensRow.val) : [];
+      const combinedScreens = [...new Set([...overviewScreens, ...prScreens])];
+      const filteredSummaryRows = summaryRows.filter((r) => !(/aangepaste schermen|waar testen/i.test(r.key) && combinedScreens.length));
+      const screenRowHtml = combinedScreens.length ? `
             <div class="summary-row">
               <div class="summary-key">Aangepaste schermen</div>
-              <div class="summary-val"><div class="pill-row">${prScreens.map((s) => `<span class="pill pill-repo">📱 ${escapeHtml(s)}</span>`).join("")}</div></div>
+              <div class="summary-val">
+                <div class="pill-row">
+                  ${combinedScreens.map((s) => {
+                    const m = screenMeta(s);
+                    return `<button class="screen-chip" type="button" data-screen="${escapeHtml(m.key)}"><span>${m.icon} ${escapeHtml(m.label)}</span><span class="chip-sub">ⓘ</span></button>`;
+                  }).join("")}
+                </div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">Hover of tik op een scherm voor klikpad &amp; voorbeeld</div>
+              </div>
             </div>` : "";
-      const summaryHtml = (summaryRows.length || screenRowHtml) ? `
+      const summaryHtml = (filteredSummaryRows.length || screenRowHtml) ? `
         <div class="summary-list">
           ${screenRowHtml}
-          ${summaryRows.map((r) => `
+          ${filteredSummaryRows.map((r) => `
             <div class="summary-row">
               <div class="summary-key">${escapeHtml(r.key)}</div>
               <div class="summary-val md">${renderInlineMd(escapeHtml(r.val))}</div>
@@ -1372,6 +1630,34 @@
     pane.querySelectorAll(".shot-thumb").forEach((btn) => {
       btn.onclick = () => openLightbox(screenshots, Number(btn.dataset.shotIdx));
     });
+
+    pane.querySelectorAll(".screen-chip").forEach((chip) => {
+      const name = chip.dataset.screen;
+      chip.onmouseenter = () => {
+        if (!screenPopPinned) showScreenPopover(chip, name, screenshots, false);
+      };
+      chip.onmouseleave = () => {
+        screenPopTimer = setTimeout(() => hideScreenPopover(false), 180);
+      };
+      chip.onclick = (e) => {
+        e.stopPropagation();
+        const isSame = chip.classList.contains("active") && screenPopPinned;
+        if (isSame) hideScreenPopover(true);
+        else showScreenPopover(chip, name, screenshots, true);
+      };
+    });
+
+    const sp = $("screenPopover");
+    if (sp) {
+      sp.onmouseenter = () => clearTimeout(screenPopTimer);
+      sp.onmouseleave = () => { screenPopTimer = setTimeout(() => hideScreenPopover(false), 180); };
+      sp.onclick = (e) => e.stopPropagation();
+    }
+    if (!window.__spOutsideBound) {
+      window.__spOutsideBound = true;
+      document.addEventListener("click", () => hideScreenPopover(true));
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideScreenPopover(true); });
+    }
 
     hydrateAuthImages(pane);
 
