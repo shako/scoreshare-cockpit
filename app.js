@@ -803,6 +803,38 @@
     return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
   }
 
+  function detectTicketType(item) {
+    const labels = (item.labels || []).map((l) => String(l.name || "").toLowerCase());
+    if (labels.includes("bug")) return { kind: "bug", icon: "🐞", label: "Bug", cls: "pill-type-bug" };
+    if (labels.some((l) => ["infra", "ops", "task", "chore", "docs"].includes(l))) {
+      return { kind: "task", icon: "🔧", label: "Taak", cls: "pill-type-task" };
+    }
+    if (labels.some((l) => ["feature", "enhancement"].includes(l))) {
+      return { kind: "feature", icon: "✨", label: "Feature", cls: "pill-type-feature" };
+    }
+    const body = String(item.body || "");
+    const cm = body.match(/"type"\s*:\s*"(bug|feature|infra|task)"/i);
+    if (cm) {
+      const k = cm[1].toLowerCase();
+      if (k === "bug") return { kind: "bug", icon: "🐞", label: "Bug", cls: "pill-type-bug" };
+      if (k === "infra" || k === "task") return { kind: "task", icon: "🔧", label: "Taak", cls: "pill-type-task" };
+      return { kind: "feature", icon: "✨", label: "Feature", cls: "pill-type-feature" };
+    }
+    const title = String(item.title || "").trim();
+    if (/^bug\b/i.test(title) || /\b(bug|fix|crash|lekt|faalt|snijdt|onleesbaar)\b/i.test(title)) {
+      return { kind: "bug", icon: "🐞", label: "Bug", cls: "pill-type-bug" };
+    }
+    if (/^(infra|taak|task|onderzoek|\[?ad-hoc|eenmalige|android:)/i.test(title)) {
+      return { kind: "task", icon: "🔧", label: "Taak", cls: "pill-type-task" };
+    }
+    return { kind: "feature", icon: "✨", label: "Feature", cls: "pill-type-feature" };
+  }
+
+  function typePill(item) {
+    const t = detectTicketType(item);
+    return `<span class="pill ${t.cls}" title="Type: ${t.label}">${t.icon} ${t.label}</span>`;
+  }
+
   function statusPill(item) {
     const cls = item.status === "Prototype" ? "pill-proto"
       : item.status === "Testen" ? "pill-test"
@@ -823,7 +855,8 @@
       if (state.tab === "ideas" && bucket !== "ideas") return false;
       if (state.tab === "pipeline" && bucket !== "pipeline") return false;
       if (q) {
-        const hay = `#${it.number} ${it.title} ${it.repoShort} ${it.status} ${it.labels.map((l) => l.name).join(" ")}`.toLowerCase();
+        const t = detectTicketType(it);
+        const hay = `#${it.number} ${it.title} ${it.repoShort} ${it.status} ${t.kind} ${t.label} ${it.labels.map((l) => l.name).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -923,7 +956,7 @@
             return `
               <button class="ticket-card ${sel} ${laterCls}" data-key="${escapeHtml(key)}" type="button">
                 <div class="card-meta">
-                  <span><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong></span>
+                  <span class="card-meta-left"><strong>${escapeHtml(it.repoShort === "FootShare" ? `#${it.number}` : `${it.repoShort}#${it.number}`)}</strong> ${typePill(it)}</span>
                   <span>${escapeHtml(((state.sortByTab[state.tab] === "created") ? (it.createdAt || it.updatedAt) : it.updatedAt || "").slice(0, 10))}</span>
                 </div>
                 <div class="card-title">${escapeHtml(it.title)}</div>
@@ -1191,6 +1224,7 @@
           <button class="btn mobile-back" id="btnMobileBack" type="button">← Terug naar lijst</button>
           <div class="detail-meta-row" style="margin-bottom:6px;">
             <div class="pill-row">
+              ${typePill(item)}
               ${isQueuedDevWave(item) ? `<span class="pill pill-repo">Wacht op TestFlight</span>` : statusPill(item)}
               <span class="pill pill-repo">${escapeHtml(item.repoShort)}#${item.number}</span>
               ${buildNum ? `<span class="pill pill-mockup">TF #${escapeHtml(buildNum)}</span>` : ""}

@@ -384,6 +384,18 @@ a:hover { text-decoration: underline; }
 :root[data-theme="light"] .pill-later { color: #4b5563; }
 .pill-repo { background: var(--surface-3); color: var(--text); font-weight: 600; }
 .pill-mockup { background: var(--green-soft); color: var(--green); }
+.pill-type-bug { background: var(--red-soft); color: #f87171; }
+:root[data-theme="light"] .pill-type-bug { color: #b91c1c; }
+.pill-type-feature { background: var(--purple-soft); color: #c084fc; }
+:root[data-theme="light"] .pill-type-feature { color: #6d28d9; }
+.pill-type-task { background: rgba(148, 163, 184, 0.20); color: #cbd5e1; }
+:root[data-theme="light"] .pill-type-task { background: rgba(100, 116, 139, 0.14); color: #334155; }
+.card-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 
 /* Right detail workspace */
 .detail {
