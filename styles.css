@@ -151,14 +151,17 @@ a:hover { text-decoration: underline; }
 .workspace {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
   display: grid;
-  grid-template-columns: 370px 1fr;
+  grid-template-columns: 370px minmax(0, 1fr);
 }
 
 .sidebar {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   background: var(--surface);
   border-right: 1px solid var(--border);
 }
@@ -387,6 +390,7 @@ a:hover { text-decoration: underline; }
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
   background: var(--bg);
 }
@@ -672,7 +676,7 @@ a:hover { text-decoration: underline; }
 }
 .summary-row {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: 120px minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   font-size: 13.5px;
@@ -945,7 +949,7 @@ a:hover { text-decoration: underline; }
 
 /* Mobile master-detail */
 @media (max-width: 899px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .workspace.mobile-detail .sidebar { display: none; }
   .workspace:not(.mobile-detail) .detail { display: none; }
   .btn.mobile-back { display: inline-flex; }

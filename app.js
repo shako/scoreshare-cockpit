@@ -1099,7 +1099,7 @@
       bannerText = "<strong>Goedgekeurd &amp; klaar voor live release.</strong> Gaat mee zodra we de volgende release (website of App Store) live zetten.";
     } else if (isQueuedDevWave(item)) {
       bannerCls = "agent";
-      bannerText = "<strong>Al gebouwd &amp; gekeurd — wacht op ruimte in TestFlight DEV</strong> (geen agent actief). Deze code raakt dezelfde bestanden als de tickets die nu al in TestFlight DEV staan. Zodra die huidige TestFlight-tickets naar <code>main</code> gaan, komt deze automatisch in de volgende TestFlight DEV-build.";
+      bannerText = "<strong>Al gebouwd &amp; gekeurd — staat in de wachtrij voor TestFlight DEV.</strong> Kan niet tegelijk in dezelfde test-app als de huidige TestFlight-tickets omdat ze dezelfde code aanpassen. Zodra je die tickets onder <em>Jouw beurt</em> goedkeurt en ze naar <code>main</code> gaan, komt deze automatisch mee in de volgende TestFlight DEV-build.";
     } else if (isActiveAgent(item)) {
       bannerCls = "agent";
       bannerText = `<strong>Actief bij agents (${escapeHtml(item.status)}${item.waiting && item.waiting !== "None" ? " · " + escapeHtml(item.waiting) : ""})</strong> — jij hoeft nu niets te doen.`;
