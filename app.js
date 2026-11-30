@@ -936,11 +936,18 @@
   function renderLiveStrip() {
     const runnersHtml = renderRunnersRow();
     if (state.liveRuns.length) {
-      const links = state.liveRuns.slice(0, 3).map((r) => {
+      const runningCount = state.liveRuns.filter((r) => r.status === "in_progress").length;
+      const queuedCount = state.liveRuns.length - runningCount;
+      const headText = queuedCount > 0
+        ? `GitHub-runs: ${runningCount} bezig · ${queuedCount} in wachtrij`
+        : `GitHub-runs bezig (${runningCount})`;
+      const links = state.liveRuns.map((r) => {
         const mins = Math.max(0, Math.round((Date.now() - new Date(r.created_at).getTime()) / 60000));
-        return `<a class="live-run-link" href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener">⚡ ${escapeHtml(r.name)} (${escapeHtml(r.status)}, ${mins}m) ↗</a>`;
+        const stNl = r.status === "in_progress" ? "bezig" : "wachtrij";
+        const icon = r.status === "in_progress" ? "⚡" : "⏳";
+        return `<a class="live-run-link" href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener">${icon} ${escapeHtml(r.name)} (${stNl}, ${mins}m) ↗</a>`;
       }).join("");
-      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>Agents nu actief (${state.liveRuns.length})</span></div>${runnersHtml}${links}</div>`;
+      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>${headText}</span></div>${runnersHtml}${links}</div>`;
     }
     const activeCount = state.items.filter(isActiveAgent).length;
     if (activeCount > 0) {
