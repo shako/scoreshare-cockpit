@@ -168,6 +168,7 @@
     fields: {},
     items: [],
     liveRuns: [],
+    runners: [],
     tab: "mine",
     search: "",
     sortByTab: loadSortMap(),
@@ -605,6 +606,7 @@
   async function loadBoard() {
     if (state.mode === "demo") {
       state.items = DEMO_ITEMS.slice();
+      loadLiveRuns();
       renderAll();
       return;
     }
@@ -671,17 +673,31 @@
   }
 
   async function loadLiveRuns() {
-    if (state.mode === "demo" || !state.token) {
+    if (state.mode === "demo") {
       state.liveRuns = [];
+      state.runners = [
+        { name: "Steven-Mac-ScoreShare-Codex", status: "online", busy: true },
+        { name: "Steven-Mac-ScoreShare-TestFlight", status: "online", busy: false },
+        { name: "Mac-mini-Steven", status: "online", busy: false }
+      ];
       return;
     }
-    try {
-      const data = await ghRest("/repos/shako/FootShare/actions/runs?per_page=10");
-      state.liveRuns = (data?.workflow_runs || []).filter((r) => r.status === "in_progress" || r.status === "queued" || r.status === "pending");
-      if (state.tab === "pipeline") renderSidebar();
-    } catch (_) {
+    if (!state.token) {
       state.liveRuns = [];
+      state.runners = [];
+      return;
     }
+    const [runsRes, runnersRes] = await Promise.allSettled([
+      ghRest("/repos/shako/FootShare/actions/runs?per_page=10"),
+      ghRest("/repos/shako/FootShare/actions/runners")
+    ]);
+    state.liveRuns = runsRes.status === "fulfilled"
+      ? (runsRes.value?.workflow_runs || []).filter((r) => r.status === "in_progress" || r.status === "queued" || r.status === "pending")
+      : [];
+    state.runners = runnersRes.status === "fulfilled"
+      ? (runnersRes.value?.runners || [])
+      : [];
+    if (state.tab === "pipeline") renderSidebar();
   }
 
   async function loadPrScreens(item) {
@@ -898,19 +914,39 @@
     });
   }
 
+  function renderRunnersRow() {
+    const known = [
+      { match: /codex$/i, icon: "💻", label: "MacBook (iOS)" },
+      { match: /testflight/i, icon: "🚀", label: "TestFlight" },
+      { match: /mini/i, icon: "🤖", label: "Mac mini (Android)" }
+    ];
+    const chips = known.map((spec) => {
+      const r = (state.runners || []).find((x) => spec.match.test(x.name || ""));
+      if (!r) return "";
+      const online = r.status === "online";
+      const busy = online && Boolean(r.busy);
+      const cls = !online ? "offline" : (busy ? "busy" : "idle");
+      const statusTxt = !online ? "Offline" : (busy ? "Bezig" : "Rustig");
+      return `<div class="runner-chip ${cls}"><span class="runner-name">${spec.icon} ${escapeHtml(spec.label)}</span><span class="runner-state"><span class="dot ${!online ? "off" : (busy ? "" : "off")}"></span>${statusTxt}</span></div>`;
+    }).filter(Boolean);
+    if (!chips.length) return "";
+    return `<div class="runner-grid">${chips.join("")}</div>`;
+  }
+
   function renderLiveStrip() {
+    const runnersHtml = renderRunnersRow();
     if (state.liveRuns.length) {
       const links = state.liveRuns.slice(0, 3).map((r) => {
         const mins = Math.max(0, Math.round((Date.now() - new Date(r.created_at).getTime()) / 60000));
         return `<a class="live-run-link" href="${escapeHtml(r.html_url)}" target="_blank" rel="noopener">⚡ ${escapeHtml(r.name)} (${escapeHtml(r.status)}, ${mins}m) ↗</a>`;
       }).join("");
-      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>Agents nu actief (${state.liveRuns.length})</span></div>${links}</div>`;
+      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot"></span><span>Agents nu actief (${state.liveRuns.length})</span></div>${runnersHtml}${links}</div>`;
     }
     const activeCount = state.items.filter(isActiveAgent).length;
     if (activeCount > 0) {
-      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot demo"></span><span>${activeCount} ticket${activeCount > 1 ? "s" : ""} klaar voor / bij agent</span></div><div style="color:var(--muted);font-size:12px;">Wacht op runner-start of klik op ↻ Vernieuw voor live status.</div></div>`;
+      return `<div class="live-strip running"><div class="live-strip-head"><span class="dot demo"></span><span>${activeCount} ticket${activeCount > 1 ? "s" : ""} klaar voor / bij agent</span></div>${runnersHtml}<div style="color:var(--muted);font-size:12px;">Wacht op runner-start of klik op ↻ Vernieuw voor live status.</div></div>`;
     }
-    return `<div class="live-strip"><div class="live-strip-head"><span class="dot off"></span><span>Rustig — op dit moment draait er geen agent</span></div><div style="color:var(--muted);font-size:12px;">Tickets hieronder zijn al gebouwd &amp; gekeurd.</div></div>`;
+    return `<div class="live-strip"><div class="live-strip-head"><span class="dot off"></span><span>Rustig — op dit moment draait er geen agent</span></div>${runnersHtml}<div style="color:var(--muted);font-size:12px;">Tickets hieronder zijn al gebouwd &amp; gekeurd.</div></div>`;
   }
 
   function renderSidebar() {

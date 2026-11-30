@@ -686,6 +686,42 @@ a:hover { text-decoration: underline; }
   align-items: center;
   gap: 5px;
 }
+.runner-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0 2px;
+}
+.runner-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.runner-chip.busy {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: var(--green-soft);
+}
+.runner-chip.offline {
+  border-color: rgba(239, 68, 68, 0.35);
+  opacity: 0.78;
+}
+.runner-name { font-weight: 700; color: var(--text); }
+.runner-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.runner-chip.busy .runner-state { color: var(--green); }
+.runner-chip.offline .runner-state { color: var(--red); }
 
 /* Scannable summary block */
 .summary-list {
