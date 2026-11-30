@@ -174,6 +174,7 @@
     selectedKey: null,
     detailSubtab: "auto", // "proto" | "overview" | "comments"
     selectedProtoIdx: -1, // -1 = always latest version
+    selectedOption: null, // { key, option, label } synced from prototype iframe
     commentsCache: new Map(),
     protoHtmlCache: new Map(),
     imageBlobCache: new Map(),
@@ -958,11 +959,48 @@
     state.selectedKey = key;
     state.detailSubtab = "auto";
     state.selectedProtoIdx = -1;
+    state.selectedOption = null;
     $("workspace").classList.add("mobile-detail");
     renderSidebar();
     const item = state.items.find((x) => itemKey(x) === key);
     renderDetail();
     if (item && !state.commentsCache.has(key)) loadIssueComments(item);
+  }
+
+  const PROTO_BRIDGE_SCRIPT = `<script>(function(){
+    function report(){
+      var el = document.querySelector("[data-opt].active,[data-variant].active,[data-option].active");
+      if(!el) return;
+      var val = el.getAttribute("data-opt") || el.getAttribute("data-variant") || el.getAttribute("data-option") || "";
+      if(!val || /^bug$/i.test(val)) return;
+      var lbl = (el.textContent || "").replace(/\\s+/g, " ").trim();
+      try { window.parent.postMessage({ type: "scoreshare-cockpit-option", option: val, label: lbl }, "*"); } catch(_) {}
+    }
+    document.addEventListener("click", function(){ setTimeout(report, 35); }, true);
+    window.addEventListener("load", function(){ setTimeout(report, 60); });
+    setTimeout(report, 120);
+  })();<` + `/script>`;
+
+  function injectProtoHelpers(html) {
+    let out = String(html || "");
+    if (!/<base\b/i.test(out)) {
+      out = out.replace(/<head([^>]*)>/i, '<head$1><base target="_blank" />');
+    }
+    if (!out.includes("scoreshare-cockpit-option")) {
+      out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, PROTO_BRIDGE_SCRIPT + "</body>") : (out + PROTO_BRIDGE_SCRIPT);
+    }
+    return out;
+  }
+
+  function updateApproveOptionLabel() {
+    const btn = $("actApproveBuild");
+    if (!btn || state.busy) return;
+    const opt = state.selectedOption && state.selectedOption.key === state.selectedKey ? state.selectedOption : null;
+    if (opt) {
+      const shortOpt = /^[A-Z0-9]{1,3}$/i.test(opt.option) ? `Optie ${opt.option}` : opt.option;
+      btn.textContent = `✓ Goedkeuren & bouwen (${shortOpt})`;
+      btn.title = `Gekozen uit prototype: ${opt.label}`;
+    }
   }
 
   async function loadPrototypeIntoIframe(iframeEl, previewUrl) {
@@ -978,10 +1016,7 @@
     try {
       const res = await fetch(rawUrl);
       if (!res.ok) throw new Error("gist fetch failed");
-      let html = await res.text();
-      if (!/<base\b/i.test(html)) {
-        html = html.replace(/<head([^>]*)>/i, '<head$1><base target="_blank" />');
-      }
+      const html = injectProtoHelpers(await res.text());
       state.protoHtmlCache.set(rawUrl, html);
       iframeEl.srcdoc = html;
     } catch (_) {
@@ -1021,11 +1056,15 @@
 
     if (item.status === "Prototype" && item.waiting === "Human") {
       bannerCls = "proto";
+      const chosen = state.selectedOption && state.selectedOption.key === key ? state.selectedOption : null;
+      const optSuffix = chosen
+        ? ` (${/^[A-Z0-9]{1,3}$/i.test(chosen.option) ? `Optie ${chosen.option}` : chosen.option})`
+        : "";
       bannerText = activeMockup
-        ? "<strong>Jouw actie:</strong> bekijk het nieuwste prototype. Akkoord = direct bouwen; anders stuur je feedback terug."
+        ? "<strong>Jouw actie:</strong> klik de gewenste optie aan in het prototype hieronder (die verschijnt live op de groene knop) en klik op <strong>Goedkeuren &amp; bouwen</strong>, of stuur feedback terug."
         : "<strong>Jouw actie:</strong> dit ticket heeft geen visueel prototype — bekijk de samenvatting of laatste reactie hieronder en kies je vervolgstap.";
       actionHtml = `
-        <button class="btn btn-approve" id="actApproveBuild" type="button">✓ Goedkeuren &amp; bouwen</button>
+        <button class="btn btn-approve" id="actApproveBuild" type="button">✓ Goedkeuren &amp; bouwen${escapeHtml(optSuffix)}</button>
         <button class="btn btn-warn" id="actFeedbackDesign" type="button">↩ Feedback → Design</button>
         ${!activeMockup ? `<button class="btn btn-muted" id="actLater" type="button">⏸ Parkeer (#later)</button>` : ""}`;
     } else if (item.status === "Testen" && item.waiting === "Human") {
@@ -1251,7 +1290,15 @@
 
     if ($("actApproveBuild")) {
       $("actApproveBuild").onclick = (e) => runAction(e.currentTarget, "Start bouwen…", async () => {
-        if (fb()) await postComment(item, fb());
+        const chosen = state.selectedOption && state.selectedOption.key === key ? state.selectedOption : null;
+        const note = fb();
+        const parts = [];
+        if (chosen) {
+          const shortOpt = /^[A-Z0-9]{1,3}$/i.test(chosen.option) ? `Optie ${chosen.option}` : chosen.option;
+          parts.push(`Goedgekeurd via ScoreShare Cockpit: **${shortOpt}** (${chosen.label})`);
+        }
+        if (note) parts.push(note);
+        if (parts.length) await postComment(item, parts.join("\n\n"));
         await toggleLaterLabel(item, false);
         await setBoardState(item, "Bouwen", "Dev");
         const triggered = await triggerOrchestratorIfFootShare(item);
@@ -1356,6 +1403,13 @@
   function closeTokenModal() {
     $("tokenModal").hidden = true;
   }
+
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.type !== "scoreshare-cockpit-option" || !d.option) return;
+    state.selectedOption = { key: state.selectedKey, option: String(d.option), label: String(d.label || d.option) };
+    updateApproveOptionLabel();
+  });
 
   // Wire global UI controls
   document.querySelectorAll(".ftab").forEach((b) => {
