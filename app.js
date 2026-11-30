@@ -176,6 +176,7 @@
     selectedProtoIdx: -1, // -1 = always latest version
     selectedOption: null, // { key, option, label } synced from prototype iframe
     commentsCache: new Map(),
+    prScreensCache: new Map(),
     protoHtmlCache: new Map(),
     imageBlobCache: new Map(),
     signedAttachments: new Map(),
@@ -550,7 +551,7 @@
     if (!m) return { summaryRows: [], restBody: text };
     const block = m[1];
     const restBody = text.replace(m[0], "").trim();
-    const wantedKeys = ["Probleem", "Volgende stap", "Werkelijk gedaan", "Analyse & voorstel", "PR", "Mockup"];
+    const wantedKeys = ["Aangepaste schermen", "Waar testen", "Probleem", "Volgende stap", "Werkelijk gedaan", "Analyse & voorstel", "PR", "Mockup"];
     const rows = [];
     for (const line of block.split("\n")) {
       const bm = line.match(/^\s*-\s*\*\*([^:*]+):\*\*\s*(.+)$/);
@@ -681,6 +682,33 @@
     } catch (_) {
       state.liveRuns = [];
     }
+  }
+
+  async function loadPrScreens(item) {
+    const key = itemKey(item);
+    if (state.mode === "demo" || !state.token || state.prScreensCache.has(key)) return;
+    const prUrl = extractPrUrl(item, state.commentsCache.get(key) || []);
+    if (!prUrl) return;
+    const m = prUrl.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/i);
+    if (!m) return;
+    try {
+      const files = await ghRest(`/repos/${m[1]}/pulls/${m[2]}/files?per_page=100`);
+      const screens = [];
+      const seen = new Set();
+      for (const f of files || []) {
+        const p = String(f.filename || "");
+        if (/(Tests|UITests|androidTest|test\/|docs\/)/i.test(p)) continue;
+        const base = p.split("/").pop() || "";
+        if (!/(View|Screen|Sheet|Modal|Dialog|Popover|Picker|Paywall)\.(swift|kt)$/i.test(base) && !/\.html$/i.test(base)) continue;
+        const name = base.replace(/\.(swift|kt|html)$/i, "");
+        if (!seen.has(name)) {
+          seen.add(name);
+          screens.push(name);
+        }
+      }
+      state.prScreensCache.set(key, screens);
+      if (state.selectedKey === key) renderDetail();
+    } catch (_) { /* optional enhancement */ }
   }
 
   async function loadIssueComments(item) {
@@ -998,6 +1026,7 @@
     const item = state.items.find((x) => itemKey(x) === key);
     renderDetail();
     if (item && !state.commentsCache.has(key)) loadIssueComments(item);
+    if (item) loadPrScreens(item);
   }
 
   const PROTO_BRIDGE_SCRIPT = `<script>(function(){
@@ -1195,8 +1224,16 @@
         </div>` : "";
 
       const { summaryRows, restBody } = parseOverviewBlock(item.body);
-      const summaryHtml = summaryRows.length ? `
+      const prScreens = state.prScreensCache.get(key) || [];
+      const hasScreensRow = summaryRows.some((r) => /aangepaste schermen|waar testen/i.test(r.key));
+      const screenRowHtml = (!hasScreensRow && prScreens.length) ? `
+            <div class="summary-row">
+              <div class="summary-key">Aangepaste schermen</div>
+              <div class="summary-val"><div class="pill-row">${prScreens.map((s) => `<span class="pill pill-repo">📱 ${escapeHtml(s)}</span>`).join("")}</div></div>
+            </div>` : "";
+      const summaryHtml = (summaryRows.length || screenRowHtml) ? `
         <div class="summary-list">
+          ${screenRowHtml}
           ${summaryRows.map((r) => `
             <div class="summary-row">
               <div class="summary-key">${escapeHtml(r.key)}</div>
