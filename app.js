@@ -1147,7 +1147,12 @@
       if (state.tab === "pipeline" && bucket !== "pipeline") return false;
       if (q) {
         const t = detectTicketType(it);
-        const hay = `#${it.number} ${it.title} ${it.repoShort} ${it.status} ${t.kind} ${t.label} ${it.labels.map((l) => l.name).join(" ")}`.toLowerCase();
+        const buildNum = extractBuildNumber(it);
+        const buildHay = buildNum ? `tf #${buildNum} tf${buildNum} build ${buildNum} #${buildNum} ${buildNum}` : "";
+        const prUrl = extractPrUrl(it) || "";
+        const prMatch = prUrl.match(/\/pull\/(\d+)/);
+        const prHay = prMatch ? `pr #${prMatch[1]} #${prMatch[1]} ${prMatch[1]}` : "";
+        const hay = `#${it.number} ${it.title} ${it.repoShort} ${it.status} ${it.waiting || ""} ${t.kind} ${t.label} ${buildHay} ${prHay} ${it.labels.map((l) => l.name).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
